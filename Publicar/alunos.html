@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecossistema | Start Smart</title>
+<style>
+*{box-sizing:border-box}
+body{background:#111116;color:#fff;font:1rem/1.5 system-ui;margin:0;padding:2rem 1rem}
+main{max-width:52rem;margin:auto}a{color:#d6c8ff}form{display:grid;gap:.65rem;max-width:30rem}
+[hidden]{display:none!important}input,button,select{font:inherit;padding:.65rem;border-radius:.5rem}
+button{background:#a81328;color:white;border:0;cursor:pointer}
+button:disabled{opacity:.65}input,select{border:1px solid #aaa;color:#141419;background:white}
+nav,.filtros{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+nav a,article{background:#202029;border:1px solid #444452;border-radius:.75rem;padding:.8rem}
+nav a[aria-current=page]{outline:2px solid #dacaff}
+.filtros label{display:grid;gap:.25rem}article{margin:.75rem 0}
+article h3{margin:0 0 .6rem}audio{display:block;width:100%;margin:1rem 0}
+summary{cursor:pointer;margin-top:.65rem}.status{min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<a href="./index.html">Voltar ao site</a>
+<h1 id="titulo">Ecossistema Start Smart</h1>
+<p id="status" class="status" role="status">Verificando o acesso.</p>
+<form id="login" hidden>
+<label for="email">E-mail cadastrado</label><input id="email" type="email" autocomplete="username" required>
+<label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+<button>Entrar</button>
+</form>
+<section id="area" hidden>
+<nav aria-label="Ecossistema">
+<a href="?recurso=juju">Juju</a>
+<a href="?recurso=podcast">Podcast exclusivo</a>
+<a href="?recurso=community">Start Community</a>
+<a href="?recurso=biblioteca">Biblioteca digital</a>
+</nav>
+<div id="conteudo"></div>
+</section>
+<button id="sair" type="button" hidden>Sair</button>
+</main>
+<script type="module" src="./alunos.js"></script>
+</body>
+</html>
