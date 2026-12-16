@@ -1,5 +1,6 @@
 // Componente <english-tutor>: funciona em HTML puro, WordPress, React, Vue etc.
 import { applyRules } from "./rules.js";
+import { writtenInPortuguese } from "./idioma.js";
 
 const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
 Student level: {level}.
@@ -185,8 +186,16 @@ const SCRIPT = {
   ["Certo. È pronto per ordinare il cibo?", "Ottima scelta. Con insalata o patatine?", "Perfetto. Com'è il piatto?", "Mi fa piacere. Desidera un dolce?", "Benissimo. Paga con carta o in contanti?"]]
 };
 // Para o modelo leve, que só conversa: um pedido curto funciona melhor que o formato de correção.
-const CHAT = "You are a friendly {lang} conversation partner. Answer only in {lang}. React to what the person said in one short sentence, then ask one new question about it.";
+const CHAT = "You are a friendly {lang} conversation partner. Answer only in {lang}. React to what the person said in one short sentence, then ask one new question about it.{level}{topic}";
 const TOPICS = ["Meu dia", "Entrevista de emprego", "Viagem", "Restaurante"];
+// Mesma ordem de TOPICS, em inglês, para o modelo leve entender o assunto.
+const TOPIC_EN = ["the student's daily routine", "a job interview", "a trip and airport", "a restaurant"];
+// Limite de vocabulário e de tamanho das frases por nível (o valor vem do botão de nível).
+const LEVEL_RULES = {
+  "beginner (A1-A2)": " Use words at CEFR A1-A2 level. Use sentences of at most 12 words.",
+  "intermediate (B1-B2)": " Use words at CEFR B1-B2 level. Use sentences of at most 18 words.",
+  "advanced (C1-C2)": " Use natural, varied vocabulary at CEFR C1-C2 level."
+};
 const historyKey = (lang) => (lang === "en" ? "history" : `history-${lang}`);
 
 const CSS = `
@@ -515,9 +524,6 @@ const portuguese = (text) => /[áàâãéêíóôõúç]|\b(você|voce|uma?|para
 const NOT_ENGLISH = /(?<!\p{L})(você|voce|não|nao|então|também|está|parabéns|obrigad[oa]|ótimo|muito bem|vamos)(?!\p{L})/iu;
 
 const PORTUGUESE_ONLY = /(?<!\p{L})(você|voce|não|então|também|parabéns|obrigad[oa]|muito bem)(?!\p{L})/iu;
-
-// Palavras que denunciam uma resposta em português.
-const IN_PT = /(?<![\p{L}’\x27])(não|nao|você|voce|então|entao|também|tambem|ainda|isso|estou|tenho|quero|gosto|sou|muito|hoje|ontem|dinheiro|obrigad[oa]|preciso de|meu|minha|uma|sim|trabalho|eu (?:vou|sei|preciso|posso|fui)|vou (?:para|pra|ao)|pra)(?![\p{L}])/iu;
 
 const sentencesOf = (line) => line.split(/(?<=[.!?])\s+/);
 
@@ -1148,7 +1154,7 @@ class EnglishTutor extends HTMLElement {
       nodes.push(card);
     }
     // Respondeu em português e não saiu tradução: avisa mesmo assim.
-    if (!right && written && IN_PT.test(written)) {
+    if (!right && written && writtenInPortuguese(written, this.choice.lang)) {
       const name = LANGS[this.choice.lang].name;
       nodes.push(element("div", "card", element("p", "title", "Você escreveu em português"), element("p", "why", `💡 Tente dizer em ${name}. Se faltar uma palavra, escreva o que conseguir.`)));
     }
@@ -1236,6 +1242,15 @@ class EnglishTutor extends HTMLElement {
     return this.render(asked.label ? "" : asked.content);
   }
 
+  // Prompt do modelo leve: inclui o nível do aluno e o assunto escolhido, se houver.
+  chatPrompt(lang) {
+    const level = LEVEL_RULES[this.choice.level] ?? "";
+    const start = this.history.findLastIndex((m) => m.label);
+    const index = start < 0 ? -1 : TOPICS.indexOf(this.history[start].label);
+    const topic = index < 0 ? "" : ` The conversation topic is ${TOPIC_EN[index]}. Stay on this topic.`;
+    return CHAT.replaceAll("{lang}", lang.english).replace("{level}", level).replace("{topic}", topic);
+  }
+
   send(text, label) {
     text = text.trim();
     if (!text || this.busy) return;
@@ -1255,10 +1270,10 @@ class EnglishTutor extends HTMLElement {
     const system = SYSTEM.replaceAll("{lang}", lang.english).replace("{level}", this.choice.level);
     const turns = recent.map((m) => ({ ...m, content: clean(m.content) }));
     this.pending = this.step >= LIGHT
-      ? [{ role: "system", content: CHAT.replaceAll("{lang}", lang.english) }, ...turns]
+      ? [{ role: "system", content: this.chatPrompt(lang) }, ...turns]
       : [{ role: "system", content: system }, ...lang.examples, ...turns];
     // Frase em português: em vez de conversar, a IA só traduz.
-    this.translating = !label && IN_PT.test(text);
+    this.translating = !label && writtenInPortuguese(text, this.choice.lang);
     if (this.translating) this.pending = [{ role: "system", content: `Translate the Portuguese text into ${lang.english}. Reply with the translation only.` }, { role: "user", content: text }];
     this.replyTries = 0;
     if (this.loaded) { this.wait(); return this.ask(); }
@@ -1288,8 +1303,8 @@ class EnglishTutor extends HTMLElement {
 
   // Confere a frase do aluno: regras fixas, Harper (só inglês) e LanguageTool.
   check(message) {
-    if (message.label || IN_PT.test(message.content)) return;
     const lang = this.choice.lang;
+    if (message.label || writtenInPortuguese(message.content, lang)) return;
     return this.harper(message.content, lang).then(async (local) => {
       const remote = await languageTool(local.fixed, lang);
       this.correctorNotice(remote.unavailable);
@@ -1369,7 +1384,7 @@ class EnglishTutor extends HTMLElement {
       console.info("english-tutor: resposta do modelo:", this.answer);
       if (this.translating) {
         const out = (this.answer || "").trim().split("\n")[0].replace(/^["“«\s]+|["”»\s]+$/g, "");
-        this.answer = out && !IN_PT.test(out) && bare(out) !== bare(asked.content) ? `🌐 ${out}` : "";
+        this.answer = out && !writtenInPortuguese(out, this.choice.lang) && bare(out) !== bare(asked.content) ? `🌐 ${out}` : "";
       }
       const line = this.scripted();
       // No roteiro, a IA corrige e comenta a resposta; a pergunta vem do roteiro.

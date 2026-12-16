@@ -1,0 +1,3 @@
+tinyld.light.js: build "light" para navegador do tinyld 1.3.4 (licença MIT, conforme o package.json do pacote).
+Detector de idioma offline, sem dependências. Origem: https://github.com/komodojp/tinyld
+Para atualizar: npm i tinyld && copie node_modules/tinyld/dist/tinyld.light.browser.js para cá como tinyld.light.js.
