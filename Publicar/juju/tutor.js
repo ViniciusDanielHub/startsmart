@@ -760,7 +760,8 @@ class EnglishTutor extends HTMLElement {
       element("p", "", why));
     this.$(".teacher").textContent = `Juju · ${lang.name}`;
     this.brandTab(this.choice.lang);
-    this.$(".intro").textContent = `${lang.hello} Escreva em ${lang.name} do jeito que conseguir, ou escolha um assunto:`;
+    this.$(".intro").textContent = `${lang.hello} Escreva em ${lang.name} do jeito que conseguir, ou escolha um assunto:`
+      + (this.choice.lang === "en" ? "" : ` A correção em ${lang.name} é mais limitada que em inglês e pode deixar erros passarem.`);
     this.$("textarea").placeholder = lang.write;
     this.$("textarea").setAttribute("aria-label", `Sua mensagem em ${lang.name}`);
     this.$("textarea").value = "";
