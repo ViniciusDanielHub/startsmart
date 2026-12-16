@@ -114,6 +114,7 @@ dialog h2{margin-bottom:1rem}
 <nav aria-label="Seções">
 <button type="button" data-tela="alunos" aria-current="page">Alunos</button>
 <button type="button" data-tela="links">Links</button>
+<button type="button" data-tela="regras">Regras</button>
 <button type="button" data-tela="conta">Minha conta</button>
 </nav>
 <div class="rodape">
@@ -154,6 +155,12 @@ dialog h2{margin-bottom:1rem}
 </form>
 <div class="cartao"><ul class="lista" id="links"></ul></div>
 </div>
+</section>
+
+<section class="tela" id="tela-regras" hidden>
+<div><h1>Regras da Juju</h1><p class="suave" id="regras-total"></p></div>
+<div class="cartao"><h2>Regras fixas mais acionadas</h2><ul class="lista" id="regras-fixas"></ul></div>
+<div class="cartao"><h2>O que as regras fixas não pegaram</h2><p class="suave">Códigos do LanguageTool. Os mais frequentes são candidatos a regra nova.</p><ul class="lista" id="regras-faltando"></ul></div>
 </section>
 
 <section class="tela" id="tela-conta" hidden>

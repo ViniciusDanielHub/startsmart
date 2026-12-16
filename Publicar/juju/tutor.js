@@ -1,5 +1,6 @@
 // Componente <english-tutor>: funciona em HTML puro, WordPress, React, Vue etc.
 import { applyRules } from "./rules.js";
+import { applyLocal } from "./local.js";
 import { writtenInPortuguese } from "./idioma.js";
 
 const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
@@ -388,6 +389,7 @@ header h2::before{background:url("img/juju-avatar.webp") center/cover}
 .tips{display:grid;width:100%;padding:12px 14px;border-radius:12px;background:var(--bg)}
 .tips p{grid-area:1/1;opacity:0}.tips p:first-child{opacity:1}
 .once{font-size:13px;color:var(--muted)}
+.consent{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .loading .cancel{border:0;background:none;box-shadow:none;color:var(--muted);text-decoration:underline}
 @media (prefers-reduced-motion:no-preference){
   .face{animation:bob 1.6s ease-in-out infinite alternate}
@@ -435,7 +437,8 @@ const TEMPLATE = `
       <button type="button" class="cancel">Cancelar</button>
     </div>
     <p class="note">Gratuito. Na primeira vez o download é grande, então use Wi-Fi e um computador. Em janela anônima ou com pouco espaço, ele se repete a cada visita.</p>
-    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao servidor do Start Smart para correção com o <a href="https://languagetool.org" target="_blank">LanguageTool</a>. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome.</p>
+    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao servidor do Start Smart para correção com o <a href="https://languagetool.org" target="_blank">LanguageTool</a>. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome. Se você marcar a opção abaixo, o servidor também conta, de forma anônima, quais regras de correção foram acionadas: sem a frase, sem seu nome ou conta, agrupado por mês.</p>
+    <label class="note consent"><input type="checkbox" class="stats"> Quero ajudar a melhorar a Juju enviando estatísticas anônimas das correções (opcional).</label>
     <button type="button" class="open-notes"></button>
   </div>
 </section>
@@ -563,73 +566,17 @@ const fixedReply = (text) => {
   return FIXED.find(([pattern]) => pattern.test(plain))?.slice(1);
 };
 
-// Regras fixas de espanhol, francês e italiano: só o que é erro em quase qualquer contexto.
-const rx = (source) => new RegExp(`(?<![\\p{L}'’])(?:${source})(?![\\p{L}])`, "giu");
-const AGE = "O verbo da idade é \"ter\".";
-const VERB = "O verbo precisa combinar com o sujeito.";
-const PREP = "A preposição se junta com o artigo.";
-const TWICE = "Essa palavra já indica comparação ou intensidade.";
-const GENDER = "Essa palavra tem outro gênero nesse idioma.";
-const LIKE = "Com coisas no plural, o verbo \"gostar\" também vai para o plural.";
-const pairs = (subject, table) => Object.entries(table).map(([wrong, right]) => [rx(`${subject} ${wrong}`), `${subject} ${right}`, VERB]);
-const LOCAL = {
-  es: [
-    [rx("(?:soy|estoy con) (\\d+|diez|quince|veint\\p{L}+|treinta|cuarenta|cincuenta)( años)"), "tengo $1$2", AGE],
-    ...pairs("yo", { tiene: "tengo", tienes: "tengo", es: "soy", eres: "soy", va: "voy", quiere: "quiero", puede: "puedo", hace: "hago", vive: "vivo" }),
-    ...pairs("tú", { tiene: "tienes", es: "eres", va: "vas", quiere: "quieres" }),
-    [rx("yo gusto (?:de )?(?=(?:el|la) )"), "me gusta ", "Em espanhol, \"gostar\" se diz com \"me gusta\"."],
-    [rx("me gusta (los|las)"), "me gustan $1", LIKE],
-    [rx("a el"), "al", PREP], [rx("de el"), "del", PREP],
-    [rx("más (mejor|peor)"), "$1", TWICE], [rx("muy mucho"), "muchísimo", TWICE],
-    [rx("la (problema|viaje|árbol|color)"), "el $1", GENDER], [rx("el (leche|sal|nariz|sangre)"), "la $1", GENDER],
-    [rx("(voy|vas|va|fui|vamos) en el"), "$1 al", "Com o verbo \"ir\", usa-se \"a\"."],
-  ],
-  fr: [
-    [rx("je suis (\\d+|dix|quinze|vingt|trente|quarante|cinquante)( ans)"), "j'ai $1$2", AGE],
-    [rx("je suis (faim|soif|peur|sommeil)"), "j'ai $1", "Em francês se diz \"ter fome\", \"ter sede\"."],
-    [rx("je (?:ai|a)"), "j'ai", "\"Je\" se junta com o verbo que começa com vogal."],
-    [rx("je (aime|adore|habite|étudie)"), "j'$1", "\"Je\" vira \"j'\" antes de vogal."],
-    ...pairs("je", { es: "suis", vas: "vais", veut: "veux", peut: "peux" }),
-    ...pairs("tu", { a: "as", est: "es", va: "vas", veut: "veux" }),
-    [rx("à le (cinéma|parc|restaurant|travail|marché)"), "au $1", PREP], [rx("de le (cinéma|parc|restaurant|travail|marché)"), "du $1", PREP],
-    [rx("à la (cinéma|parc|restaurant)"), "au $1", GENDER],
-    [rx("plus meilleur"), "meilleur", TWICE], [rx("très beaucoup"), "beaucoup", TWICE],
-  ],
-  it: [
-    [rx("(?:sono|tengo) (\\d+|dieci|quindici|vent\\p{L}+|trent\\p{L}+|quarant\\p{L}+)( anni)"), "ho $1$2", AGE],
-    [rx("sono (fame|sete|sonno)"), "ho $1", "Em italiano se diz \"ter fome\", \"ter sede\"."],
-    ...pairs("io", { ha: "ho", hai: "ho", è: "sono", sei: "sono", va: "vado", vuole: "voglio", può: "posso", fa: "faccio" }),
-    ...pairs("tu", { ha: "hai", è: "sei", va: "vai", vuole: "vuoi" }),
-    [rx("mi piace (i|le|gli)"), "mi piacciono $1", LIKE],
-    [rx("a il"), "al", PREP], [rx("di il"), "del", PREP], [rx("in il"), "nel", PREP],
-    [rx("più (migliore|peggiore)"), "$1", TWICE], [rx("molto (buonissimo|bellissimo)"), "$1", TWICE],
-    [rx("la (problema|programma)"), "il $1", GENDER],
-  ],
-};
-function applyLocal(text, lang) {
-  const reasons = new Set();
-  let fixed = text;
-  for (const [pattern, replacement, reason] of LOCAL[lang] ?? []) {
-    fixed = fixed.replace(pattern, (match, ...groups) => {
-      const out = replacement.replace(/\$(\d)/g, (_, n) => groups[n - 1]);
-      reasons.add(reason);
-      return match[0] === match[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out;
-    });
-  }
-  return { fixed, reasons: [...reasons] };
-}
-
 // LanguageTool no servidor do Start Smart. Se falhar ou demorar, a frase segue como estava.
 let languageToolPause = 0; // depois de uma recusa, espera antes de tentar de novo
 
-async function languageTool(text, lang) {
+async function languageTool(text, lang, stats) {
   const out = { fixed: text, reasons: [], unavailable: false };
   if (Date.now() < languageToolPause) return { ...out, unavailable: true };
   try {
     const response = await fetch("/api/corrigir", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, lang }),
+      body: JSON.stringify({ text, lang, ...stats }), // stats só existe com consentimento
       signal: AbortSignal.timeout(GRAMMAR_TIMEOUT),
     });
     if (response.status === 429 || response.status === 503) {
@@ -764,6 +711,9 @@ class EnglishTutor extends HTMLElement {
     };
 
     this.$(".start").onclick = () => this.start();
+    const stats = this.$(".stats"); // desmarcado por padrão; desmarcar para o envio na hora
+    stats.checked = recall("stats") === "sim";
+    stats.onchange = () => remember("stats", stats.checked ? "sim" : "nao");
     this.$(".cancel").onclick = () => this.fail("");
     this.$(".back").onclick = () => this.show("setup");
     this.$(".reset").onclick = () => this.reset();
@@ -1306,7 +1256,11 @@ class EnglishTutor extends HTMLElement {
     const lang = this.choice.lang;
     if (message.label || writtenInPortuguese(message.content, lang)) return;
     return this.harper(message.content, lang).then(async (local) => {
-      const remote = await languageTool(local.fixed, lang);
+      // Só com consentimento: vão os identificadores das regras, nunca a frase em si.
+      const stats = recall("stats") === "sim"
+        ? { contar: true, regras: (lang === "en" ? applyRules : applyLocal)(message.content, lang).ids }
+        : undefined;
+      const remote = await languageTool(local.fixed, lang, stats);
       this.correctorNotice(remote.unavailable);
       const reasons = [...local.reasons, ...remote.reasons];
       if (!reasons.length) return;

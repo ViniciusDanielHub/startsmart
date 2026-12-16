@@ -6,6 +6,7 @@ import { db, bancoLocal, prepararBanco, gerarHash, conferirSenha, novaSenha } fr
 import { enviarEmail } from './email.js';
 import { teste } from './teste.js';
 import { corrigir } from './corrigir.js';
+import { resumo } from './estatisticas.js';
 import { caixa, aviso, erro as mostrarErro, negrito, cinza, verde, link } from './visual.js';
 
 const raiz = path.join(import.meta.dirname, '..');
@@ -255,6 +256,8 @@ admin.post('/recursos/:id/excluir', async (req, res) => {
   await db.query('DELETE FROM ss_recursos WHERE id = $1', [Number(req.params.id) | 0]);
   res.json({ ok: true });
 });
+
+admin.get('/estatisticas', async (req, res) => res.json(await resumo()));
 
 app.use('/api/admin', admin);
 app.post('/api/corrigir', exigir(), corrigir);

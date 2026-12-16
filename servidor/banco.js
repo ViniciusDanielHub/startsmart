@@ -52,6 +52,14 @@ export async function prepararBanco() {
       titulo TEXT NOT NULL,
       url TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS ss_regras_uso (
+      mes TEXT NOT NULL,
+      lang TEXT NOT NULL,
+      origem TEXT NOT NULL,
+      regra TEXT NOT NULL,
+      total INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (mes, lang, origem, regra)
+    );
   `);
 }
 

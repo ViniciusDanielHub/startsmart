@@ -159,6 +159,17 @@ async function carregarLinks() {
   $('#links').replaceChildren(...(itens.length ? itens : [el('li', 'vazio', 'Nenhum link cadastrado.')]));
 }
 
+async function carregarRegras() {
+  const dados = await api('admin/estatisticas');
+  const frases = dados.filter(d => d.origem === 'frases').reduce((soma, d) => soma + d.total, 0);
+  $('#regras-total').textContent = `${frases} frases de alunos que aceitaram enviar estatísticas anônimas.`;
+  for (const [seletor, origem] of [['#regras-fixas', 'fixa'], ['#regras-faltando', 'languagetool']]) {
+    const itens = dados.filter(d => d.origem === origem).slice(0, 30).map(d =>
+      linha(null, d.nome, el('span', 'suave', `${d.total} vez(es)`), el('span', 'selo secao', d.lang), []));
+    $(seletor).replaceChildren(...(itens.length ? itens : [el('li', 'vazio', 'Ainda sem dados.')]));
+  }
+}
+
 async function iniciar() {
   let eu;
   try { eu = await api('eu'); } catch { eu = null; }
@@ -167,7 +178,7 @@ async function iniciar() {
   $('#painel').hidden = !admin;
   if (!admin) { location.reload(); return; }
   $('#eu').textContent = `${eu.nome} · ${eu.email}`;
-  await Promise.all([carregarAlunos(), carregarLinks()]);
+  await Promise.all([carregarAlunos(), carregarLinks(), carregarRegras()]);
 }
 
 function enviar(seletor, acao) {
