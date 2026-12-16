@@ -1,5 +1,6 @@
 // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
 import { bestVoice } from "./voz-escolha.js";
+import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
 
 const SILENCE = 1400; // pausa que encerra a fala, depois que o navegador fecha a frase
 const HESITATION = 2000; // frase ainda aberta: dá mais tempo para o aluno pensar
@@ -116,6 +117,7 @@ export function setupVoice(tutor, Recognition, langs) {
     send = null;
     utterance = null;
     speechSynthesis.cancel();
+    stopKokoro();
   };
 
   const pause = (message) => {
@@ -196,6 +198,14 @@ export function setupVoice(tutor, Recognition, langs) {
       const part = parts.shift();
       // Pequena espera para o microfone não captar o fim da própria fala.
       if (!part) return void (timer = setTimeout(listen, 400));
+      const neural = lang.startsWith("en") ? speakKokoro(part) : null;
+      if (!neural) return browser(part);
+      neural.then((ok) => {
+        if (mine !== turn) return;
+        if (ok) next(); else browser(part);
+      });
+    };
+    const browser = (part) => {
       const u = (utterance = new SpeechSynthesisUtterance(part));
       u.lang = lang;
       u.voice = bestVoice(lang);
@@ -240,6 +250,7 @@ export function setupVoice(tutor, Recognition, langs) {
   function open() {
     if (active) return;
     active = true;
+    if (tutor.choice.lang === "en") prepareKokoro();
     tutor.mic?.abort();
     awake();
     if (tutor.busy) { tutor.lastResult = null; waiting = true; }

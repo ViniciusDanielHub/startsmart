@@ -1,0 +1,109 @@
+diff --git a/iniciar.js b/iniciar.js
+index 0ddba2d..1d9dd7c 100644
+--- a/iniciar.js
++++ b/iniciar.js
+@@ -10,7 +10,7 @@ import { caixa, cabecalho, ok, aviso, erro, passo, comEspera, negrito, cinza, ve
+ const raiz = import.meta.dirname;
+ const dir = (...p) => path.join(raiz, ...p);
+ const [maior, menor] = process.versions.node.split('.').map(Number);
+-const TOTAL = 4;
++const TOTAL = 5;
+ 
+ cabecalho('instalação e início');
+ 
+@@ -136,9 +136,14 @@ if (senhaNova) {
+   ], { borda: verde });
+ }
+ 
+-// 4. Servidor
+-passo(4, TOTAL, 'Ligando o site');
++// 4. Corretor (Docker)
+ process.loadEnvFile(arquivoEnv);
++passo(4, TOTAL, 'Ligando o corretor de textos');
++const { ligarCorretor } = await import('./servidor/docker.js');
++await ligarCorretor();
++
++// 5. Site e chatbot
++passo(5, TOTAL, 'Ligando o site e a Juju');
+ await import('./servidor/index.js');
+ const porta = process.env.PORT || 3000;
+ const endereco = `http://localhost:${porta}`;
+diff --git a/iniciar.sh b/iniciar.sh
+new file mode 100755
+index 0000000..f8cc027
+--- /dev/null
++++ b/iniciar.sh
+@@ -0,0 +1,8 @@
++#!/bin/sh
++# Start Smart no Linux: sh iniciar.sh
++cd "$(dirname "$0")" || exit 1
++if ! command -v node >/dev/null 2>&1 || ! node scripts/node-ok.js; then
++  echo "Instale o Node.js 22.9 ou mais novo (nodejs.org) e rode de novo."
++  exit 1
++fi
++exec node iniciar.js "$@"
+diff --git a/servidor/docker.js b/servidor/docker.js
+new file mode 100644
+index 0000000..02cb96d
+--- /dev/null
++++ b/servidor/docker.js
+@@ -0,0 +1,59 @@
++// Liga o corretor LanguageTool (docker compose). Se não der, o site abre mesmo assim.
++import { spawn } from 'node:child_process';
++import fs from 'node:fs';
++import path from 'node:path';
++import { ok, aviso, comEspera, cinza } from './visual.js';
++
++const raiz = path.join(import.meta.dirname, '..');
++const esperar = ms => new Promise(r => setTimeout(r, ms));
++
++function rodar(args, visivel = false) {
++  return new Promise(resolve => {
++    const filho = spawn('docker', args, { cwd: raiz, stdio: visivel ? 'inherit' : 'ignore' });
++    filho.on('error', e => resolve(e.code === 'ENOENT' ? 'ausente' : 'falhou'));
++    filho.on('close', codigo => resolve(codigo === 0 ? 'ok' : 'falhou'));
++  });
++}
++
++async function tentar(vezes, funcao) {
++  for (let i = 0; i < vezes; i++) {
++    if (await funcao()) return true;
++    await esperar(2000);
++  }
++  return false;
++}
++
++function abrirDockerDesktop() {
++  const win = path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Docker', 'Docker', 'Docker Desktop.exe');
++  const comando = process.platform === 'darwin' ? ['open', ['-a', 'Docker']]
++    : process.platform === 'win32' && fs.existsSync(win) ? [win, []] : null;
++  if (comando) spawn(...comando, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
++  return Boolean(comando);
++}
++
++const semCorretor = motivo => aviso(`${motivo} O site vai abrir sem o corretor extra.`);
++
++export async function ligarCorretor() {
++  if (process.argv.includes('--sem-docker')) return ok('Corretor desativado (--sem-docker)');
++  if (process.env.LANGUAGETOOL_URL) return ok('Usando o LanguageTool definido no .env');
++
++  let estado = await rodar(['info']);
++  if (estado === 'ausente') {
++    return semCorretor('Docker não instalado (baixe em docker.com).');
++  }
++  if (estado !== 'ok' && abrirDockerDesktop()) {
++    await comEspera('Abrindo o Docker...', () => tentar(45, async () => (await rodar(['info'])) === 'ok'));
++    estado = await rodar(['info']);
++  }
++  if (estado !== 'ok') return semCorretor('O Docker está desligado.');
++
++  console.log(cinza('    Na primeira vez o download é grande e pode demorar.\n'));
++  if (await rodar(['compose', 'up', '-d'], true) !== 'ok') return semCorretor('O docker compose falhou.');
++
++  const pronto = await comEspera('Esperando o corretor responder...', () => tentar(60, async () => {
++    try { return (await fetch('http://localhost:8010/v2/languages', { signal: AbortSignal.timeout(2000) })).ok; }
++    catch { return false; }
++  }));
++  if (pronto) ok('Corretor LanguageTool no ar');
++  else aviso('O corretor ainda está carregando; ele entra em uso assim que responder.');
++}

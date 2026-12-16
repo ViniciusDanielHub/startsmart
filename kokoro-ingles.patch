@@ -1,0 +1,225 @@
+diff --git a/Publicar/juju/kokoro-worker.js b/Publicar/juju/kokoro-worker.js
+new file mode 100644
+index 0000000..b6fe31b
+--- /dev/null
++++ b/Publicar/juju/kokoro-worker.js
+@@ -0,0 +1,15 @@
++// Roda fora da página para a tela não travar enquanto o áudio é gerado.
++import { KokoroTTS } from "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
++
++const loading = KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "wasm" });
++loading.then(() => postMessage({ type: "ready" }), () => postMessage({ type: "error" }));
++
++onmessage = async ({ data: { id, text } }) => {
++  try {
++    const tts = await loading;
++    const { audio, sampling_rate: rate } = await tts.generate(text, { voice: "af_heart", speed: 0.95 });
++    postMessage({ id, samples: audio, rate }, [audio.buffer]);
++  } catch {
++    postMessage({ type: "error" });
++  }
++};
+diff --git a/Publicar/juju/kokoro.js b/Publicar/juju/kokoro.js
+new file mode 100644
+index 0000000..24ea8a1
+--- /dev/null
++++ b/Publicar/juju/kokoro.js
+@@ -0,0 +1,74 @@
++// Voz neural em inglês (Kokoro). Enquanto o modelo não estiver pronto, ou se falhar,
++// speakKokoro devolve false e quem chamou usa a voz do navegador.
++const LIMIT = 12000; // espera máxima pela geração de um trecho
++
++let worker = null, ready = false, broken = false, context = null, source = null;
++let nextId = 0, current = null; // só existe uma fala por vez
++
++function fail() {
++  broken = true;
++  ready = false;
++  worker?.terminate();
++  worker = null;
++  current?.done(false);
++}
++
++// Chamar a partir de um toque: o iPhone só libera o áudio assim.
++export function prepareKokoro() {
++  if (broken || !globalThis.Worker || !globalThis.AudioContext) return;
++  context ??= new AudioContext();
++  context.resume().catch(() => { });
++  if (worker) return;
++  try {
++    const url = new URL("./kokoro-worker.js", import.meta.url);
++    // Em outro domínio, o worker precisa vir de um "blob".
++    const script = url.origin === location.origin ? url
++      : URL.createObjectURL(new Blob([`import ${JSON.stringify(url.href)};`], { type: "text/javascript" }));
++    worker = new Worker(script, { type: "module" });
++  } catch { return fail(); }
++  worker.onerror = fail;
++  worker.onmessage = ({ data }) => {
++    if (data.type === "ready") ready = true;
++    else if (data.type === "error") fail();
++    else if (current?.id === data.id) play(data);
++  };
++}
++
++function play({ samples, rate }) {
++  const job = current;
++  clearTimeout(job.timer);
++  if (context.state !== "running") return job.done(false); // áudio bloqueado
++  const buffer = context.createBuffer(1, samples.length, rate);
++  buffer.copyToChannel(samples, 0);
++  source = context.createBufferSource();
++  source.buffer = buffer;
++  source.connect(context.destination);
++  source.onended = () => job.done(true);
++  source.start();
++}
++
++// true = falou (ou foi interrompido); false = use a voz do navegador.
++export function speakKokoro(text) {
++  stopKokoro();
++  if (!ready) return null;
++  return new Promise((resolve) => {
++    const job = current = {
++      id: ++nextId,
++      done(ok) {
++        if (current !== job) return;
++        clearTimeout(job.timer);
++        current = null;
++        resolve(ok);
++      },
++    };
++    // Aparelho lento demais: desiste do Kokoro nesta visita.
++    job.timer = setTimeout(fail, LIMIT);
++    worker.postMessage({ id: job.id, text });
++  });
++}
++
++export function stopKokoro() {
++  const job = current;
++  if (source) { source.onended = null; source.stop(); source = null; }
++  job?.done(true);
++}
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index 60b76a8..4469392 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -4,6 +4,7 @@ import { applyLocal } from "./local.js";
+ import { writtenInPortuguese } from "./idioma.js";
+ import { setupVoice } from "./voz.js";
+ import { bestVoice } from "./voz-escolha.js";
++import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
+ 
+ const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
+ Student level: {level}.
+@@ -660,9 +661,14 @@ const element = (tag, className, ...children) => {
+ };
+ 
+ // Recebe só o texto em inglês.
+-function speak(text, lang) {
++async function speak(text, lang) {
+   speechSynthesis.cancel();
++  stopKokoro();
+   const english = text.replace(/[✅💡*]/gu, "").trim();
++  if (lang.startsWith("en")) {
++    prepareKokoro(); // na primeira vez baixa o modelo e usa a voz do navegador
++    if (await speakKokoro(english)) return;
++  }
+   const utterance = new SpeechSynthesisUtterance(english);
+   utterance.lang = lang;
+   utterance.voice = bestVoice(lang);
+@@ -733,7 +739,7 @@ class EnglishTutor extends HTMLElement {
+     }
+   }
+ 
+-  disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
++  disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); stopKokoro(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
+ 
+   // Título e ícone da aba no idioma escolhido. Dentro de outro site, não mexe em nada.
+   brandTab(code) {
+@@ -797,7 +803,7 @@ class EnglishTutor extends HTMLElement {
+     this.$(".chat").hidden = screen !== "chat";
+     this.$(".notes").hidden = screen !== "notes";
+     if (screen === "chat") { this.$("textarea").focus({ preventScroll: true }); this.scroll(); }
+-    else { this.mic?.abort(); window.speechSynthesis?.cancel(); }
++    else { this.mic?.abort(); window.speechSynthesis?.cancel(); stopKokoro(); }
+   }
+ 
+   loading(on) {
+@@ -1044,7 +1050,7 @@ class EnglishTutor extends HTMLElement {
+     const idle = () => { this.mic = null; button.setAttribute("aria-pressed", "false"); button.textContent = "Falar"; };
+     button.onclick = () => {
+       if (this.mic) return this.mic.stop();
+-      window.speechSynthesis?.cancel();
++      window.speechSynthesis?.cancel(); stopKokoro();
+       hint.hidden = true;
+       const mic = new Recognition();
+       mic.lang = LANGS[this.choice.lang].speech;
+@@ -1074,7 +1080,7 @@ class EnglishTutor extends HTMLElement {
+     this.voice?.close();
+     this.history = [];
+     this.save();
+-    window.speechSynthesis?.cancel();
++    window.speechSynthesis?.cancel(); stopKokoro();
+     this.shadowRoot.querySelectorAll(".log .msg:not(.intro)").forEach((el) => el.remove());
+     this.$(".chips").hidden = false;
+   }
+@@ -1140,7 +1146,7 @@ class EnglishTutor extends HTMLElement {
+   topic(label, prompt, opener) {
+     if (this.busy) return;
+     this.mic?.abort();
+-    window.speechSynthesis?.cancel();
++    window.speechSynthesis?.cancel(); stopKokoro();
+     this.$(".chips").hidden = true;
+     this.bubble("user", label);
+     this.history.push({ role: "user", content: prompt, label }, { role: "assistant", content: opener });
+@@ -1213,7 +1219,7 @@ class EnglishTutor extends HTMLElement {
+     text = text.trim();
+     if (!text || this.busy) return;
+     this.mic?.abort();
+-    window.speechSynthesis?.cancel();
++    window.speechSynthesis?.cancel(); stopKokoro();
+     this.$("textarea").value = "";
+     this.$("textarea").style.height = "auto";
+     this.$(".chips").hidden = true;
+diff --git a/Publicar/juju/voz.js b/Publicar/juju/voz.js
+index 156bcaf..885d921 100644
+--- a/Publicar/juju/voz.js
++++ b/Publicar/juju/voz.js
+@@ -1,5 +1,6 @@
+ // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
+ import { bestVoice } from "./voz-escolha.js";
++import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
+ 
+ const SILENCE = 1400; // pausa que encerra a fala, depois que o navegador fecha a frase
+ const HESITATION = 2000; // frase ainda aberta: dá mais tempo para o aluno pensar
+@@ -116,6 +117,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     send = null;
+     utterance = null;
+     speechSynthesis.cancel();
++    stopKokoro();
+   };
+ 
+   const pause = (message) => {
+@@ -196,6 +198,14 @@ export function setupVoice(tutor, Recognition, langs) {
+       const part = parts.shift();
+       // Pequena espera para o microfone não captar o fim da própria fala.
+       if (!part) return void (timer = setTimeout(listen, 400));
++      const neural = lang.startsWith("en") ? speakKokoro(part) : null;
++      if (!neural) return browser(part);
++      neural.then((ok) => {
++        if (mine !== turn) return;
++        if (ok) next(); else browser(part);
++      });
++    };
++    const browser = (part) => {
+       const u = (utterance = new SpeechSynthesisUtterance(part));
+       u.lang = lang;
+       u.voice = bestVoice(lang);
+@@ -240,6 +250,7 @@ export function setupVoice(tutor, Recognition, langs) {
+   function open() {
+     if (active) return;
+     active = true;
++    if (tutor.choice.lang === "en") prepareKokoro();
+     tutor.mic?.abort();
+     awake();
+     if (tutor.busy) { tutor.lastResult = null; waiting = true; }
