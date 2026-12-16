@@ -8,9 +8,32 @@ import { teste } from './teste.js';
 const raiz = path.join(import.meta.dirname, '..');
 const producao = process.env.NODE_ENV === 'production';
 const DIAS = 7;
+const HORAS_ADMIN = 8;
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+if (!ADMIN_EMAIL) {
+  console.error(producao ? 'Falta ADMIN_EMAIL: o painel admin fica desativado.' : 'Aviso: defina ADMIN_EMAIL no .env para restringir o painel a um único e-mail.');
+}
 const app = express();
 app.disable('x-powered-by');
 if (producao) app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  });
+  if (producao) res.set('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+
+// Bloqueia alterações vindas de outros sites (o navegador envia o Origin).
+app.use('/api', (req, res, next) => {
+  const origem = req.headers.origin;
+  const igual = !origem || (URL.canParse(origem) && new URL(origem).host === req.headers.host);
+  if (req.method !== 'GET' && !igual) return res.status(403).json({ erro: 'Origem não permitida.' });
+  next();
+});
 app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use('/api', express.json({ limit: '12kb' }));
 
@@ -33,12 +56,24 @@ async function usuarioDaSessao(req) {
   return rows[0] ?? null;
 }
 
+// Só é admin quem tem papel 'admin' E o e-mail definido em ADMIN_EMAIL.
+const ehAdmin = u => Boolean(u && ADMIN_EMAIL && u.papel === 'admin' && u.email.toLowerCase() === ADMIN_EMAIL);
+
 const exigir = papel => async (req, res, next) => {
   req.usuario = await usuarioDaSessao(req);
   if (!req.usuario) return res.status(401).json({ erro: 'Faça login.' });
-  if (papel && req.usuario.papel !== papel) return res.status(403).json({ erro: 'Acesso negado.' });
+  if (papel === 'admin' ? !ehAdmin(req.usuario) : papel && req.usuario.papel !== papel) {
+    return res.status(403).json({ erro: 'Acesso negado.' });
+  }
   next();
 };
+
+async function abrirSessao(res, usuarioId, horas) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.query('DELETE FROM ss_sessoes WHERE expira < now()');
+  await db.query('INSERT INTO ss_sessoes VALUES ($1, $2, now() + make_interval(hours => $3))', [hashToken(token), usuarioId, horas]);
+  res.cookie('ss_sessao', token, { ...cookie, maxAge: horas * 3600000 });
+}
 
 const tentativas = new Map();
 app.post('/api/login', async (req, res) => {
@@ -51,14 +86,12 @@ app.post('/api/login', async (req, res) => {
   tentativas.set(chave, [...recentes, agora]);
 
   const { rows } = await db.query('SELECT * FROM ss_usuarios WHERE email = $1 AND ativo', [email]);
-  if (!rows[0] || senha.length > 200 || !(await conferirSenha(senha, rows[0].senha_hash))) {
+  // Contas de admin não entram por aqui: só pelo login do painel (/api/admin/login).
+  if (!rows[0] || rows[0].papel !== 'aluno' || senha.length > 200 || !(await conferirSenha(senha, rows[0].senha_hash))) {
     return res.status(401).json({ erro: 'Não foi possível entrar. Confira o e-mail e a senha.' });
   }
   tentativas.delete(chave);
-  const token = crypto.randomBytes(32).toString('hex');
-  await db.query('DELETE FROM ss_sessoes WHERE expira < now()');
-  await db.query(`INSERT INTO ss_sessoes VALUES ($1, $2, now() + interval '${DIAS} days')`, [hashToken(token), rows[0].id]);
-  res.cookie('ss_sessao', token, { ...cookie, maxAge: DIAS * 86400000 });
+  await abrirSessao(res, rows[0].id, DIAS * 24);
   res.json({ ok: true, papel: rows[0].papel });
 });
 
@@ -90,6 +123,40 @@ app.get('/api/recursos/:secao', exigir(), async (req, res) => {
 });
 
 app.use('/api/podcasts', exigir(), express.static(path.join(raiz, 'Podcasts_privados'), { cacheControl: false }));
+
+// ---- Login do admin: limite por IP (trocar o e-mail não ajuda), só o ADMIN_EMAIL entra ----
+const tentativasAdmin = new Map();
+let hashFalso;
+app.post('/api/admin/login', async (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const senha = String(req.body?.senha ?? '');
+  const agora = Date.now();
+  const recentes = (tentativasAdmin.get(req.ip) ?? []).filter(t => t > agora - 900000);
+  if (recentes.length >= 5) return res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' });
+  tentativasAdmin.set(req.ip, [...recentes, agora]);
+
+  const negar = () => res.status(401).json({ erro: 'Não foi possível entrar. Confira o e-mail e a senha.' });
+  const { rows } = ADMIN_EMAIL && email === ADMIN_EMAIL
+    ? await db.query(`SELECT * FROM ss_usuarios WHERE email = $1 AND papel = 'admin' AND ativo`, [email])
+    : { rows: [] };
+  // Sem conta válida, faz a mesma conta de hash para não revelar nada pelo tempo de resposta.
+  hashFalso ??= await gerarHash('falso');
+  const certa = await conferirSenha(senha.slice(0, 200), rows[0]?.senha_hash ?? hashFalso);
+  if (!rows[0] || senha.length > 200 || !certa) return negar();
+
+  tentativasAdmin.delete(req.ip);
+  await abrirSessao(res, rows[0].id, HORAS_ADMIN);
+  res.json({ ok: true });
+});
+
+// ---- A página e o script do painel só são entregues ao admin logado; os demais veem a tela de login ----
+const pastaAdmin = path.join(raiz, 'Admin');
+app.get(['/admin', '/admin.html', '/admin.js'], async (req, res) => {
+  const logado = ehAdmin(await usuarioDaSessao(req));
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'DENY' });
+  if (req.path === '/admin.js') return logado ? res.sendFile('admin.js', { root: pastaAdmin }) : res.sendStatus(404);
+  res.sendFile(logado ? 'admin.html' : 'entrar.html', { root: pastaAdmin });
+});
 
 // ---- Administração ----
 const admin = express.Router();

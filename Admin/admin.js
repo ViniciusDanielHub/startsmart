@@ -165,10 +165,7 @@ async function iniciar() {
   const admin = eu?.papel === 'admin';
   $('#entrada').hidden = admin;
   $('#painel').hidden = !admin;
-  if (!admin) {
-    if (eu) $('#login .erro').textContent = 'Entre com uma conta de administrador.';
-    return;
-  }
+  if (!admin) { location.reload(); return; }
   $('#eu').textContent = `${eu.nome} · ${eu.email}`;
   await Promise.all([carregarAlunos(), carregarLinks()]);
 }
@@ -182,7 +179,6 @@ function enviar(seletor, acao) {
   });
 }
 
-enviar('#login', async (dados, form) => { await api('login', dados); form.reset(); await iniciar(); });
 enviar('#novo', async (dados, form) => {
   const resultado = await api('admin/alunos', dados);
   form.reset();
