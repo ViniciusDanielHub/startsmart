@@ -1,0 +1,446 @@
+diff --git a/Publicar/juju/kokoro.js b/Publicar/juju/kokoro.js
+index c5eee23..36a5929 100644
+--- a/Publicar/juju/kokoro.js
++++ b/Publicar/juju/kokoro.js
+@@ -97,6 +97,7 @@ function play(job, { samples, rate, ms, device }) {
+   source.onended = () => job.done(true);
+   strikes = 0; // falou com a voz neural: o aparelho dá conta
+   source.start();
++  job.onstart?.({ hit: job.hit }); // o som começou a tocar
+ }
+ 
+ // Pede o áudio de um trecho ao worker (uma só vez por texto).
+@@ -130,7 +131,7 @@ function promote(item) {
+ 
+ // true = falou (ou foi interrompido); false = use a voz do navegador.
+ // "next" é a frase seguinte: começa a gerar agora, enquanto esta toca, para não haver pausa entre as duas.
+-export function speakKokoro(text, next) {
++export function speakKokoro(text, next, onstart) {
+   halt(); // para a fala atual, mas guarda o que já foi adiantado
+   if (!ready) return null;
+   const found = made.get(text);
+@@ -138,7 +139,7 @@ export function speakKokoro(text, next) {
+   if (found) { cache.hits++; if (found.fromWarm) cache.warmHits++; promote(found); } else cache.misses++;
+   return new Promise((resolve) => {
+     const job = current = {
+-      t0: performance.now(), chars: text.length, hit: Boolean(found),
++      t0: performance.now(), chars: text.length, hit: Boolean(found), onstart,
+       done(ok) {
+         if (current !== job) return;
+         clearTimeout(job.timer);
+diff --git a/Publicar/juju/medida.js b/Publicar/juju/medida.js
+new file mode 100644
+index 0000000..e39d35b
+--- /dev/null
++++ b/Publicar/juju/medida.js
+@@ -0,0 +1,104 @@
++// Medição de cada troca do modo voz, do fim da fala do aluno até a Juju começar a falar.
++//
++// Marcas (cada uma só vale a primeira vez em cada troca):
++//   fala-fim        última palavra que o microfone ouviu
++//   envio           a frase foi mandada ao tutor (fala-fim → envio = a espera de silêncio)
++//   ia-pedido       o pedido saiu para o modelo (fora da fila de conferência, etc.)
++//   primeiro-token  o modelo começou a responder
++//   primeira-frase  a primeira frase da resposta já está completa
++//   resposta-pronta o modelo terminou
++//   fala-pedida     o modo voz mandou falar
++//   audio-inicio    o som começou a tocar de verdade
++//
++// Onde ver: no Chrome, aba Performance (as marcas "juju:…" aparecem em Timings); no console,
++// uma linha por troca, a lista  jujuTempos  e a mediana  jujuResumo() . Sem cabo, abra a página com ?medir=1.
++const ORDER = ["fala-fim", "envio", "ia-pedido", "primeiro-token", "primeira-frase", "resposta-pronta", "fala-pedida", "audio-inicio"];
++const LABEL = {
++  envio: "silêncio até enviar",
++  "ia-pedido": "preparo do pedido",
++  "primeiro-token": "IA: até o 1º token",
++  "primeira-frase": "IA: até a 1ª frase",
++  "resposta-pronta": "IA: resto da resposta",
++  "fala-pedida": "até pedir a voz",
++  "audio-inicio": "voz: gerar e começar a tocar",
++};
++
++let clock = () => globalThis.performance?.now?.() ?? Date.now();
++let turn = null, count = 0, reporter = null;
++const log = (globalThis.jujuTempos = []);
++
++export const setClock = (fn) => { clock = fn; }; // só para testes
++export const setReporter = (fn) => { reporter = fn; };
++// A troca não vai chegar ao áudio (pausou, encerrou, o aluno falou de novo): descarta, para não misturar com a próxima.
++export const cancel = () => { turn = null; };
++
++function stamp(name, at) {
++  try { performance.mark(`juju:${turn?.id}:${name}`, { startTime: at }); } catch { }
++}
++
++// Chamar quando a frase do aluno é enviada. "heardAt" = instante da última palavra ouvida.
++export function begin(heardAt) {
++  const now = clock();
++  turn = { id: ++count, at: {} };
++  turn.at["fala-fim"] = Math.min(heardAt ?? now, now);
++  turn.at.envio = now;
++  stamp("fala-fim", turn.at["fala-fim"]);
++  stamp("envio", now);
++}
++
++export function mark(name, info) {
++  if (!turn || name in turn.at) return;
++  const at = (turn.at[name] = clock());
++  stamp(name, at);
++  if (name !== "audio-inicio") return;
++  const done = turn;
++  turn = null;
++  finish(done, info);
++}
++
++function finish(t, info = {}) {
++  const present = ORDER.filter((name) => name in t.at);
++  const etapas = present.slice(1).map((name, i) => [LABEL[name], Math.round(t.at[name] - t.at[present[i]])]);
++  const report = {
++    troca: t.id, voz: info.voz ?? "?", cache: info.hit,
++    total: Math.round(t.at["audio-inicio"] - t.at["fala-fim"]),
++    aposEnvio: Math.round(t.at["audio-inicio"] - t.at.envio),
++    etapas,
++  };
++  try {
++    performance.measure(`juju:${t.id}:total`, { start: t.at["fala-fim"], end: t.at["audio-inicio"] });
++    present.slice(1).forEach((name, i) => performance.measure(`juju:${t.id}:${name}`, { start: t.at[present[i]], end: t.at[name] }));
++  } catch { }
++  log.push(report);
++  if (log.length > 50) log.shift();
++  console.info(`[juju] ${line(report)}`);
++  reporter?.(report);
++}
++
++const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
++const line = (r) => `${seconds(r.total)} até ouvir a Juju (${r.etapas.map(([label, ms]) => `${label} ${ms}`).join(" · ")})`;
++
++export function formatReport(r) {
++  const cache = r.cache === undefined ? "" : r.cache ? ", áudio já adiantado" : ", áudio gerado na hora";
++  return [`Troca ${r.troca}: ${seconds(r.total)} até ouvir a Juju (voz: ${r.voz}${cache})`,
++    ...r.etapas.map(([label, ms]) => `  ${label}: ${ms} ms`)].join("\n");
++}
++
++const median = (values) => {
++  const sorted = [...values].sort((a, b) => a - b);
++  const mid = sorted.length >> 1;
++  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
++};
++
++// Mediana de cada etapa nas últimas trocas (a média engana: um pico estraga).
++export function resumo() {
++  if (!log.length) return null;
++  const byLabel = new Map();
++  for (const r of log) for (const [label, ms] of r.etapas) byLabel.set(label, [...(byLabel.get(label) ?? []), ms]);
++  return {
++    trocas: log.length,
++    total: median(log.map((r) => r.total)),
++    etapas: Object.fromEntries([...byLabel].map(([label, values]) => [label, median(values)])),
++  };
++}
++globalThis.jujuResumo = resumo;
+diff --git a/Publicar/juju/medida.test.mjs b/Publicar/juju/medida.test.mjs
+new file mode 100644
+index 0000000..2cc292b
+--- /dev/null
++++ b/Publicar/juju/medida.test.mjs
+@@ -0,0 +1,68 @@
++import assert from "node:assert";
++import { test } from "node:test";
++import { begin, mark, cancel, setClock, setReporter, formatReport, resumo } from "./medida.js";
++
++globalThis.console.info = () => { };
++let now = 0;
++setClock(() => now);
++const at = (t, name, info) => { now = t; mark(name, info); };
++
++test("calcula cada etapa entre as marcas e o total desde o fim da fala", () => {
++  let got;
++  setReporter((r) => { got = r; });
++  now = 1600; begin(1000); // a última palavra foi ouvida em 1000 ms; enviou em 1600
++  at(1650, "ia-pedido");
++  at(1950, "primeiro-token");
++  at(2300, "primeira-frase");
++  at(2500, "resposta-pronta");
++  at(2510, "fala-pedida");
++  at(3000, "audio-inicio", { voz: "Kokoro", hit: true });
++  assert.equal(got.total, 2000);
++  assert.equal(got.aposEnvio, 1400);
++  assert.deepEqual(got.etapas, [
++    ["silêncio até enviar", 600], ["preparo do pedido", 50], ["IA: até o 1º token", 300], ["IA: até a 1ª frase", 350],
++    ["IA: resto da resposta", 200], ["até pedir a voz", 10], ["voz: gerar e começar a tocar", 490],
++  ]);
++  assert.equal(got.voz, "Kokoro");
++  assert.match(formatReport(got), /2\.0 s até ouvir a Juju \(voz: Kokoro, áudio já adiantado\)/);
++});
++
++test("marca repetida, marca sem troca e marca depois do fim são ignoradas", () => {
++  let reports = 0;
++  setReporter(() => { reports++; });
++  at(5000, "primeiro-token"); // sem troca aberta
++  now = 5100; begin(5050);
++  at(5200, "ia-pedido");
++  at(9999, "ia-pedido"); // repetida: vale a primeira
++  at(5300, "audio-inicio", { voz: "navegador" });
++  at(5400, "audio-inicio", { voz: "navegador" }); // a troca já terminou
++  assert.equal(reports, 1);
++});
++
++test("etapa que não aconteceu é somada à seguinte; troca cancelada não gera relatório", () => {
++  let got, reports = 0;
++  setReporter((r) => { got = r; reports++; });
++  now = 6000; begin(5900); // 100 ms de silêncio contado desde a última palavra
++  at(6400, "primeiro-token"); // sem ia-pedido nem primeira-frase
++  at(6900, "audio-inicio", { voz: "navegador" });
++  assert.deepEqual(got.etapas.map(([l]) => l), ["silêncio até enviar", "IA: até o 1º token", "voz: gerar e começar a tocar"]);
++  assert.equal(got.etapas[1][1], 400);
++  assert.equal(got.cache, undefined);
++
++  now = 7000; begin(7000);
++  cancel();
++  at(7500, "audio-inicio");
++  assert.equal(reports, 1);
++});
++
++test("resumo usa a mediana, que não se deixa enganar por um pico", () => {
++  setReporter(null);
++  for (const total of [900, 1000, 8000]) {
++    now = 10000; begin(10000 - 100);
++    at(10000 + total, "audio-inicio", { voz: "Kokoro" });
++  }
++  const r = resumo();
++  assert.ok(r.trocas >= 3);
++  assert.equal(globalThis.jujuTempos.at(-1).total, 8100);
++  assert.equal(globalThis.jujuResumo, resumo);
++});
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index d9c1de0..d04b591 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -3,6 +3,7 @@ import { applyRules } from "./rules.js";
+ import { applyLocal } from "./local.js";
+ import { writtenInPortuguese } from "./idioma.js";
+ import { setupVoice } from "./voz.js";
++import { mark } from "./medida.js";
+ import { bestVoice } from "./voz-escolha.js";
+ import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
+ import { MODELS, LIGHT, indicePadrao } from "./modelo.js";
+@@ -1268,6 +1269,7 @@ class EnglishTutor extends HTMLElement {
+     if (!this.fast) await this.checking; // no modo voz, a conferência roda junto com a IA (e é esperada no fim)
+     // Se a resposta foi cancelada ou o professor reiniciou enquanto conferia, não envia.
+     if (turn !== this.turn || pending !== this.pending || !this.loaded) return;
++    mark("ia-pedido"); // medição do modo voz (sem efeito fora dele)
+     this.worker.postMessage({ type: "chat", messages: pending, maxTokens: this.fast ? 100 : undefined });
+   }
+ 
+@@ -1350,7 +1352,7 @@ class EnglishTutor extends HTMLElement {
+     }
+     if (type === "token") {
+       this.watch(REPLY_TIMEOUT);
+-      if (!this.raw) { this.firstToken = Date.now(); this.tokens = 0; }
++      if (!this.raw) { this.firstToken = Date.now(); this.tokens = 0; mark("primeiro-token"); }
+       this.tokens += 1;
+       this.raw += text;
+       this.answer = clean(this.raw);
+diff --git a/Publicar/juju/voz-medida.test.mjs b/Publicar/juju/voz-medida.test.mjs
+new file mode 100644
+index 0000000..19e1c78
+--- /dev/null
++++ b/Publicar/juju/voz-medida.test.mjs
+@@ -0,0 +1,65 @@
++import { test, mock } from "node:test";
++import assert from "node:assert/strict";
++
++const element = () => {
++  const found = new Map();
++  return {
++    dataset: {}, textContent: "", value: "", hidden: false, children: [{ setAttribute() { } }, { setAttribute() { } }],
++    classList: { add() { }, remove() { } }, setAttribute() { }, append() { }, after() { },
++    querySelector(s) { if (!found.has(s)) found.set(s, element()); return found.get(s); },
++  };
++};
++const mics = [], spoken = [];
++globalThis.window = globalThis;
++globalThis.location = { origin: "http://x", search: "?medir=1" };
++globalThis.console.info = () => { };
++globalThis.speechSynthesis = { getVoices: () => [], cancel() { }, speak: (u) => spoken.push(u) };
++globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
++const made = [];
++globalThis.document = {
++  createElement: () => ({ content: {}, set innerHTML(_) { made.push(this.content.firstChild = element()); } }),
++  addEventListener() { },
++};
++class Recognition {
++  constructor() { mics.push(this); }
++  start() { } abort() { }
++  say(text) { this.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: true })] }); }
++}
++const { setupVoice } = await import("./voz.js");
++const { mark } = await import("./medida.js");
++
++test("uma troca inteira gera o relatório com as etapas e o mostra na tela com ?medir=1", () => {
++  mock.timers.enable({ apis: ["setTimeout"] });
++  const tutor = Object.assign(new EventTarget(), {
++    shadowRoot: element(), choice: { lang: "en" }, busy: false, scroll() { }, reply: element(), send() { },
++  });
++  setupVoice(tutor, Recognition, { en: { speech: "en-US", name: "inglês" } });
++  const [, tabs, panel] = made;
++  tabs.children[1].onclick(); // aba "Voz"
++  const before = globalThis.jujuTempos.length;
++
++  mics.at(-1).say("Hello there.");
++  mock.timers.tick(700); // silêncio: envia
++
++  // O que o tutor.js marca de dentro do modelo:
++  mark("ia-pedido");
++  mark("primeiro-token");
++  tutor.draftTalk = ["How are you? What"];
++  tutor.dispatchEvent(new Event("tutor-draft")); // 1ª frase completa
++  tutor.lastResult = { talk: ["How are you?"], spoken: "How are you?" };
++  tutor.dispatchEvent(new Event("tutor-idle")); // resposta pronta; a voz é pedida
++  mock.timers.tick(100);
++  spoken.at(-1).onstart(); // o navegador começou a falar
++
++  assert.equal(globalThis.jujuTempos.length, before + 1);
++  const r = globalThis.jujuTempos.at(-1);
++  assert.equal(r.voz, "navegador");
++  assert.deepEqual(r.etapas.map(([l]) => l), [
++    "silêncio até enviar", "preparo do pedido", "IA: até o 1º token", "IA: até a 1ª frase",
++    "IA: resto da resposta", "até pedir a voz", "voz: gerar e começar a tocar",
++  ]);
++  assert.ok(r.etapas.every(([, ms]) => ms >= 0) && r.total >= 0);
++  assert.match(panel.querySelector(".medida").textContent, /até ouvir a Juju \(voz: navegador\)/);
++  assert.equal(panel.querySelector(".medida").hidden, false);
++  mock.timers.reset();
++});
+diff --git a/Publicar/juju/voz.js b/Publicar/juju/voz.js
+index 57106b5..7ded50f 100644
+--- a/Publicar/juju/voz.js
++++ b/Publicar/juju/voz.js
+@@ -1,5 +1,6 @@
+ // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
+ import { bestVoice } from "./voz-escolha.js";
++import { begin, cancel, formatReport, mark, setReporter } from "./medida.js";
+ import { kokoroReady, prepareKokoro, settleKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
+ 
+ // Quanto esperar em silêncio antes de enviar (ms). Ajuste aqui depois de testar com alunos reais.
+@@ -74,6 +75,7 @@ const CSS = `
+ .voice-status{font-weight:700}
+ .caption{width:100%;max-width:520px;max-height:35%;overflow-y:auto;color:var(--muted);white-space:pre-line}
+ .voice-actions{margin-top:auto;display:flex;gap:10px}
++.medida{margin:0;max-width:520px;font:12px/1.5 ui-monospace,monospace;color:var(--muted);text-align:left;white-space:pre-wrap}
+ `;
+ 
+ const LABELS = {
+@@ -103,6 +105,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     <button type="button" class="orb" aria-label="Pausar, continuar ou interromper"><img src="img/juju-avatar.webp" alt=""></button>
+     <p class="voice-status" aria-live="polite"></p>
+     <p class="caption"></p>
++    <pre class="medida" hidden></pre>
+     <div class="voice-actions"><button type="button" class="pause">Pausar</button><button type="button" class="primary end">Encerrar voz</button></div></div>`);
+   chat.querySelector("header").after(tabs, panel);
+ 
+@@ -110,6 +113,12 @@ export function setupVoice(tutor, Recognition, langs) {
+   const status = panel.querySelector(".voice-status");
+   const caption = panel.querySelector(".caption");
+   const pauseButton = panel.querySelector(".pause");
++  // Com ?medir=1 os tempos de cada troca aparecem na própria tela (para testar num celular, sem cabo).
++  const meter = panel.querySelector(".medida");
++  if (new URLSearchParams(globalThis.location?.search ?? "").get("medir") === "1") {
++    meter.hidden = false;
++    setReporter((report) => { meter.textContent = formatReport(report); });
++  }
+ 
+   let active = false, state = "paused", mic = null, timer = 0;
+   let utterance = null; // guarda a referência: o Chrome pode descartar a fala e nunca avisar o fim
+@@ -148,6 +157,7 @@ export function setupVoice(tutor, Recognition, langs) {
+ 
+   const pause = (message) => {
+     halt();
++    cancel();
+     set("paused");
+     if (message) status.textContent = message;
+   };
+@@ -157,9 +167,11 @@ export function setupVoice(tutor, Recognition, langs) {
+     if (!active) return;
+     if (tutor.busy) return set("thinking");
+     settleKokoro([]); // nova vez do aluno: nada do que foi adiantado antes serve mais
++    cancel();
+     warmedTexts.clear();
+     set("listening");
+     const mine = turn;
++    let heardAt = 0; // quando o microfone ouviu a última palavra nova
+     let heard = "", before = ""; // "before" guarda o que veio antes de o navegador reiniciar o microfone
+     let failures = 0;
+ 
+@@ -173,6 +185,7 @@ export function setupVoice(tutor, Recognition, langs) {
+       tutor.lastResult = null;
+       waiting = true;
+       warmedTexts.clear();
++      begin(heardAt || undefined);
+       tutor.send(text);
+     };
+     send = finish;
+@@ -186,7 +199,9 @@ export function setupVoice(tutor, Recognition, langs) {
+         if (mine !== turn) return;
+         const results = [...e.results];
+         failures = 0;
+-        heard = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
++        const now = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
++        if (now !== heard) heardAt = performance.now(); // o microfone repete resultados: só conta palavra nova
++        heard = now;
+         caption.textContent = `Você: ${heard}`;
+         clearTimeout(timer);
+         timer = setTimeout(finish, waitBefore(heard, results.at(-1)?.isFinal, tutor.choice.lang));
+@@ -218,6 +233,7 @@ export function setupVoice(tutor, Recognition, langs) {
+   function say(text) {
+     halt();
+     set("speaking");
++    mark("fala-pedida");
+     const mine = turn;
+     const lang = langs[tutor.choice.lang].speech;
+     const parts = splitSpeech(text);
+@@ -228,7 +244,7 @@ export function setupVoice(tutor, Recognition, langs) {
+       const part = parts.shift();
+       // Pequena espera para o microfone não captar o fim da própria fala.
+       if (!part) return void (timer = setTimeout(listen, 400));
+-      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0]) : null;
++      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0], (info) => mark("audio-inicio", { voz: "Kokoro", hit: info.hit })) : null;
+       if (!neural) return browser(part);
+       neural.then((ok) => {
+         if (mine !== turn) return;
+@@ -242,6 +258,7 @@ export function setupVoice(tutor, Recognition, langs) {
+       u.rate = 0.95;
+       let done = false;
+       const end = () => { if (!done) { done = true; next(); } };
++      u.onstart = () => mark("audio-inicio", { voz: "navegador" });
+       u.onend = u.onerror = end;
+       // Caso o navegador não avise o fim: limpa a fila e segue.
+       timer = setTimeout(() => {
+@@ -260,8 +277,10 @@ export function setupVoice(tutor, Recognition, langs) {
+   // Só adianta depois que o Kokoro está pronto, e a partir do texto que já passou pelo tidy() do tutor.
+   const warmedTexts = new Set(); // frases já adiantadas neste turno
+   tutor.addEventListener("tutor-draft", () => {
+-    if (!active || state !== "thinking" || tutor.choice.lang !== "en" || !kokoroReady()) return;
++    if (!active || state !== "thinking") return;
+     const parts = splitSpeech((tutor.draftTalk || []).join(" "));
++    if (parts.length > 1 || /[.!?…]$/.test(parts[0] ?? "")) mark("primeira-frase");
++    if (tutor.choice.lang !== "en" || !kokoroReady()) return;
+     // A última parte pode estar incompleta: só as anteriores são seguras.
+     for (const part of parts.slice(0, -1)) {
+       if (warmedTexts.has(part)) continue;
+@@ -272,6 +291,7 @@ export function setupVoice(tutor, Recognition, langs) {
+ 
+   // O tutor terminou de responder.
+   tutor.addEventListener("tutor-idle", () => {
++    if (active && state === "thinking") mark("resposta-pronta");
+     const expected = waiting;
+     waiting = false;
+     if (!active) return;
+@@ -315,6 +335,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     tutor.fast = false;
+     waiting = false;
+     halt();
++    cancel();
+     settleKokoro([]);
+     lock?.release().catch(() => { });
+     lock = null;

@@ -1,6 +1,7 @@
 // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
 import { bestVoice } from "./voz-escolha.js";
-import { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
+import { begin, cancel, formatReport, mark, setReporter } from "./medida.js";
+import { kokoroReady, prepareKokoro, settleKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
 
 // Quanto esperar em silêncio antes de enviar (ms). Ajuste aqui depois de testar com alunos reais.
 const SILENCE = 1000; // frase fechada pelo navegador, sem sinal claro de que acabou
@@ -74,6 +75,7 @@ const CSS = `
 .voice-status{font-weight:700}
 .caption{width:100%;max-width:520px;max-height:35%;overflow-y:auto;color:var(--muted);white-space:pre-line}
 .voice-actions{margin-top:auto;display:flex;gap:10px}
+.medida{margin:0;max-width:520px;font:12px/1.5 ui-monospace,monospace;color:var(--muted);text-align:left;white-space:pre-wrap}
 `;
 
 const LABELS = {
@@ -103,6 +105,7 @@ export function setupVoice(tutor, Recognition, langs) {
     <button type="button" class="orb" aria-label="Pausar, continuar ou interromper"><img src="img/juju-avatar.webp" alt=""></button>
     <p class="voice-status" aria-live="polite"></p>
     <p class="caption"></p>
+    <pre class="medida" hidden></pre>
     <div class="voice-actions"><button type="button" class="pause">Pausar</button><button type="button" class="primary end">Encerrar voz</button></div></div>`);
   chat.querySelector("header").after(tabs, panel);
 
@@ -110,6 +113,12 @@ export function setupVoice(tutor, Recognition, langs) {
   const status = panel.querySelector(".voice-status");
   const caption = panel.querySelector(".caption");
   const pauseButton = panel.querySelector(".pause");
+  // Com ?medir=1 os tempos de cada troca aparecem na própria tela (para testar num celular, sem cabo).
+  const meter = panel.querySelector(".medida");
+  if (new URLSearchParams(globalThis.location?.search ?? "").get("medir") === "1") {
+    meter.hidden = false;
+    setReporter((report) => { meter.textContent = formatReport(report); });
+  }
 
   let active = false, state = "paused", mic = null, timer = 0;
   let utterance = null; // guarda a referência: o Chrome pode descartar a fala e nunca avisar o fim
@@ -148,6 +157,7 @@ export function setupVoice(tutor, Recognition, langs) {
 
   const pause = (message) => {
     halt();
+    cancel();
     set("paused");
     if (message) status.textContent = message;
   };
@@ -156,8 +166,12 @@ export function setupVoice(tutor, Recognition, langs) {
     halt();
     if (!active) return;
     if (tutor.busy) return set("thinking");
+    settleKokoro([]); // nova vez do aluno: nada do que foi adiantado antes serve mais
+    cancel();
+    warmedTexts.clear();
     set("listening");
     const mine = turn;
+    let heardAt = 0; // quando o microfone ouviu a última palavra nova
     let heard = "", before = ""; // "before" guarda o que veio antes de o navegador reiniciar o microfone
     let failures = 0;
 
@@ -170,7 +184,8 @@ export function setupVoice(tutor, Recognition, langs) {
       caption.textContent = `Você: ${text}`;
       tutor.lastResult = null;
       waiting = true;
-      warmed = 0;
+      warmedTexts.clear();
+      begin(heardAt || undefined);
       tutor.send(text);
     };
     send = finish;
@@ -184,7 +199,9 @@ export function setupVoice(tutor, Recognition, langs) {
         if (mine !== turn) return;
         const results = [...e.results];
         failures = 0;
-        heard = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
+        const now = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
+        if (now !== heard) heardAt = performance.now(); // o microfone repete resultados: só conta palavra nova
+        heard = now;
         caption.textContent = `Você: ${heard}`;
         clearTimeout(timer);
         timer = setTimeout(finish, waitBefore(heard, results.at(-1)?.isFinal, tutor.choice.lang));
@@ -216,16 +233,18 @@ export function setupVoice(tutor, Recognition, langs) {
   function say(text) {
     halt();
     set("speaking");
+    mark("fala-pedida");
     const mine = turn;
     const lang = langs[tutor.choice.lang].speech;
     const parts = splitSpeech(text);
+    if (lang.startsWith("en")) settleKokoro(parts); // o que foi adiantado e não está aqui sai da fila
     const next = () => {
       if (mine !== turn) return;
       clearTimeout(timer);
       const part = parts.shift();
       // Pequena espera para o microfone não captar o fim da própria fala.
       if (!part) return void (timer = setTimeout(listen, 400));
-      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0]) : null;
+      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0], (info) => mark("audio-inicio", { voz: "Kokoro", hit: info.hit })) : null;
       if (!neural) return browser(part);
       neural.then((ok) => {
         if (mine !== turn) return;
@@ -239,6 +258,7 @@ export function setupVoice(tutor, Recognition, langs) {
       u.rate = 0.95;
       let done = false;
       const end = () => { if (!done) { done = true; next(); } };
+      u.onstart = () => mark("audio-inicio", { voz: "navegador" });
       u.onend = u.onerror = end;
       // Caso o navegador não avise o fim: limpa a fila e segue.
       timer = setTimeout(() => {
@@ -254,19 +274,24 @@ export function setupVoice(tutor, Recognition, langs) {
   }
 
   // Enquanto a IA ainda escreve, já gera o áudio das frases completas: quando ela terminar, a fala sai na hora.
-  let warmed = 0;
-  tutor.addEventListener("tutor-token", () => {
-    if (!active || state !== "thinking" || tutor.choice.lang !== "en") return;
-    const text = (tutor.answer || "").split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join(" ");
-    const parts = splitSpeech(text);
-    if (parts.length <= warmed) return;
+  // Só adianta depois que o Kokoro está pronto, e a partir do texto que já passou pelo tidy() do tutor.
+  const warmedTexts = new Set(); // frases já adiantadas neste turno
+  tutor.addEventListener("tutor-draft", () => {
+    if (!active || state !== "thinking") return;
+    const parts = splitSpeech((tutor.draftTalk || []).join(" "));
+    if (parts.length > 1 || /[.!?…]$/.test(parts[0] ?? "")) mark("primeira-frase");
+    if (tutor.choice.lang !== "en" || !kokoroReady()) return;
     // A última parte pode estar incompleta: só as anteriores são seguras.
-    parts.slice(warmed, -1).forEach((part) => warmKokoro(part));
-    warmed = Math.max(warmed, parts.length - 1);
+    for (const part of parts.slice(0, -1)) {
+      if (warmedTexts.has(part)) continue;
+      warmedTexts.add(part);
+      warmKokoro(part);
+    }
   });
 
   // O tutor terminou de responder.
   tutor.addEventListener("tutor-idle", () => {
+    if (active && state === "thinking") mark("resposta-pronta");
     const expected = waiting;
     waiting = false;
     if (!active) return;
@@ -281,6 +306,7 @@ export function setupVoice(tutor, Recognition, langs) {
     if (!result) {
       // Resposta falhou ou foi interrompida: não deixa a frase presa na caixa de texto.
       root.querySelector("textarea").value = "";
+      settleKokoro([]);
       return pause(`${tutor.reply.textContent} Toque na Juju para tentar de novo.`);
     }
     say(show());
@@ -309,6 +335,8 @@ export function setupVoice(tutor, Recognition, langs) {
     tutor.fast = false;
     waiting = false;
     halt();
+    cancel();
+    settleKokoro([]);
     lock?.release().catch(() => { });
     lock = null;
     chat.classList.remove("voicing");

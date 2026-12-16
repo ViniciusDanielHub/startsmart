@@ -62,8 +62,11 @@ async function etapas() {
   }
 
   // 2) Voz (Kokoro): só depois do modelo, para uma coisa não disputar a internet com a outra.
-  if (!(lembrar("voz") === "1" && await temCache("transformers"))) {
-    if (await rodar("./kokoro-worker.js", null, "ready")) guardar("voz", "1");
+  // Quem testa a voz na GPU (?kokoro=webgpu) baixa o modelo certo: o da GPU é outro arquivo.
+  const gpu = (() => { try { return localStorage.getItem("tutor-kokoro-device") === "webgpu"; } catch { return false; } })();
+  const marca = gpu ? "webgpu" : "1";
+  if (!(lembrar("voz") === marca && await temCache("transformers"))) {
+    if (await rodar(gpu ? "./kokoro-worker.js?device=webgpu" : "./kokoro-worker.js", null, "ready")) guardar("voz", marca);
   }
 }
 

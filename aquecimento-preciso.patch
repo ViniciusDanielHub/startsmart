@@ -1,0 +1,410 @@
+diff --git a/Publicar/juju/kokoro-cache.test.mjs b/Publicar/juju/kokoro-cache.test.mjs
+new file mode 100644
+index 0000000..5d4e3fb
+--- /dev/null
++++ b/Publicar/juju/kokoro-cache.test.mjs
+@@ -0,0 +1,62 @@
++import assert from "node:assert";
++import { test } from "node:test";
++
++const posted = [];
++let worker;
++globalThis.Worker = class { constructor() { worker = this; } postMessage(m) { posted.push(m); } terminate() { } };
++globalThis.AudioContext = class {
++  state = "running"; destination = {}; resume() { return Promise.resolve(); }
++  createBuffer() { return { copyToChannel() { } }; }
++  createBufferSource() { const s = { connect() { }, start() { setTimeout(() => s.onended?.(), 1); }, stop() { } }; return s; }
++};
++globalThis.location = { origin: "http://x", search: "" };
++globalThis.console.info = () => { };
++const reply = (id) => worker.onmessage({ data: { id, samples: new Float32Array(2), rate: 24000, ms: 100 } });
++
++const { prepareKokoro, speakKokoro, stopKokoro, warmKokoro, settleKokoro, kokoroReady, stats } = await import("./kokoro.js");
++
++test("não adianta nada antes de o Kokoro estar pronto", () => {
++  prepareKokoro();
++  assert.equal(kokoroReady(), false);
++  warmKokoro("Too early.");
++  assert.equal(posted.length, 0);
++  assert.equal(stats.cache.warmed, 0);
++  worker.onmessage({ data: { type: "ready", device: "wasm", loadMs: 1, warmMs: 1 } });
++  assert.equal(kokoroReady(), true);
++});
++
++test("adiantados saem marcados e os que ninguém vai falar são cancelados", () => {
++  warmKokoro("A.");
++  warmKokoro("B.");
++  warmKokoro("A."); // repetida: não pede de novo
++  assert.deepEqual(posted.map((m) => [m.text, m.warm]), [["A.", true], ["B.", true]]);
++  assert.equal(stats.cache.warmed, 2);
++
++  settleKokoro(["A."]); // o texto final só tem A
++  const cancel = posted.find((m) => m.type === "cancel");
++  assert.deepEqual(cancel.ids, [posted[1].id], "B sai da fila do worker");
++  assert.ok(posted.some((m) => m.type === "promote" && m.id === posted[0].id), "A passa na frente");
++  assert.equal(stats.cache.wasted, 1);
++});
++
++test("conta acertos e erros: adiantada falada é acerto, frase nova é erro", async () => {
++  reply(posted[0].id); // A chega pronta
++  assert.equal(await speakKokoro("A."), true);
++  assert.deepEqual([stats.cache.hits, stats.cache.warmHits, stats.cache.misses], [1, 1, 0]);
++
++  const p = speakKokoro("Z.");
++  assert.equal(stats.cache.misses, 1);
++  reply(posted.at(-1).id);
++  assert.equal(await p, true);
++  assert.deepEqual(stats.speech.map((r) => r.hit), [true, false]);
++  stopKokoro();
++});
++
++test("um adiantado perdido que já foi gerado conta o tempo gasto à toa", async () => {
++  warmKokoro("Gone.");
++  const { id } = posted.at(-1);
++  reply(id);
++  settleKokoro([]);
++  assert.equal(stats.cache.wasted, 2);
++  assert.equal(stats.cache.wastedMs, 100);
++});
+diff --git a/Publicar/juju/kokoro-worker.js b/Publicar/juju/kokoro-worker.js
+index a777354..06c5d99 100644
+--- a/Publicar/juju/kokoro-worker.js
++++ b/Publicar/juju/kokoro-worker.js
+@@ -34,22 +34,45 @@ async function generate(text) {
+   return { audio, rate, ms: Math.round(performance.now() - t) };
+ }
+ 
+-// Um pedido por vez: a página já manda a próxima frase enquanto a atual toca.
+-let queue = Promise.resolve();
+-onmessage = ({ data }) => {
+-  queue = queue.then(async () => {
++// Um pedido por vez. Quem já está esperando o áudio passa na frente dos adiantados (warm),
++// e a página pode cancelar os adiantados que não serão mais falados.
++const pending = [];
++let busy = false;
++
++async function pump() {
++  if (busy) return;
++  busy = true;
++  while (pending.length) {
++    const first = pending.findIndex((job) => !job.warm);
++    const [job] = pending.splice(first < 0 ? 0 : first, 1);
+     try {
+       let out;
+-      try { out = await generate(data.text); } catch (error) {
++      try { out = await generate(job.text); } catch (error) {
+         if (device !== "webgpu") throw error;
+         // A GPU falhou no meio da conversa (ex.: o LLM tomou a memória): refaz na CPU.
+         device = "wasm";
+         loading = load("wasm");
+-        out = await generate(data.text);
++        out = await generate(job.text);
+       }
+-      postMessage({ id: data.id, samples: out.audio, rate: out.rate, ms: out.ms, device }, [out.audio.buffer]);
++      postMessage({ id: job.id, samples: out.audio, rate: out.rate, ms: out.ms, device }, [out.audio.buffer]);
+     } catch {
+       postMessage({ type: "error" });
+     }
+-  });
++  }
++  busy = false;
++}
++
++onmessage = ({ data }) => {
++  if (data.type === "cancel") {
++    for (const id of data.ids) {
++      const at = pending.findIndex((job) => job.id === id);
++      if (at >= 0) pending.splice(at, 1);
++    }
++  } else if (data.type === "promote") {
++    const job = pending.find((j) => j.id === data.id);
++    if (job) job.warm = false;
++  } else {
++    pending.push(data);
++    pump();
++  }
+ };
+diff --git a/Publicar/juju/kokoro.js b/Publicar/juju/kokoro.js
+index c29cc62..3e6e838 100644
+--- a/Publicar/juju/kokoro.js
++++ b/Publicar/juju/kokoro.js
+@@ -17,7 +17,12 @@ export function kokoroDevice() {
+ }
+ 
+ // Medições para comparar CPU e GPU: no console, rode  kokoroStats  ou  await kokoroBench().
+-export const stats = { device: null, loadMs: 0, warmMs: 0, speech: [] };
++// cache: warmed = frases adiantadas enquanto a IA escrevia; hits/misses = frases faladas que já estavam
++// pedidas (ou não); warmHits = acertos que vieram do adiantamento; wasted = adiantadas que ninguém falou.
++export const stats = {
++  device: null, loadMs: 0, warmMs: 0, speech: [],
++  cache: { warmed: 0, hits: 0, warmHits: 0, misses: 0, wasted: 0, wastedMs: 0 },
++};
+ globalThis.kokoroStats = stats;
+ const made = new Map(); // texto -> { id, ready } : áudios já pedidos (inclusive a próxima frase, adiantada)
+ const waiting = new Map(); // id -> função que recebe o áudio pronto
+@@ -63,7 +68,7 @@ function play(job, { samples, rate, ms, device }) {
+   clearTimeout(job.timer);
+   if (context.state !== "running") return job.done(false); // áudio bloqueado
+   // "wait" é o quanto o aluno esperou pelo áudio depois que a voz.js pediu a fala.
+-  stats.speech.push({ device: device ?? stats.device, chars: job.chars, gen: ms, wait: Math.round(performance.now() - job.t0), secs: +(samples.length / rate).toFixed(2) });
++  stats.speech.push({ device: device ?? stats.device, chars: job.chars, hit: job.hit, gen: ms, wait: Math.round(performance.now() - job.t0), secs: +(samples.length / rate).toFixed(2) });
+   const buffer = context.createBuffer(1, samples.length, rate);
+   buffer.copyToChannel(samples, 0);
+   source = context.createBufferSource();
+@@ -74,31 +79,45 @@ function play(job, { samples, rate, ms, device }) {
+ }
+ 
+ // Pede o áudio de um trecho ao worker (uma só vez por texto).
+-function request(text) {
++// "warm" = adiantado, ainda sem garantia de que será falado: fica atrás de quem já espera o áudio.
++function request(text, warm = false) {
+   let item = made.get(text);
+   if (!item) {
+     const id = ++nextId;
+-    item = { id, ready: new Promise((resolve) => waiting.set(id, resolve)) };
++    item = { id, warm, fromWarm: warm, finished: false, ms: 0 };
++    // "finished" muda na hora em que o áudio chega (não numa promessa), para promote/settle saberem se ainda há o que pedir.
++    item.ready = new Promise((resolve) => waiting.set(id, (data) => { item.finished = true; item.ms = data.ms ?? 0; resolve(data); }));
+     made.set(text, item);
+     // Guarda poucos áudios: o mais antigo sai quando passa do limite.
+     if (made.size > 8) {
+       const [oldText, old] = made.entries().next().value;
+       made.delete(oldText);
+       waiting.delete(old.id);
++      if (!old.finished) worker.postMessage({ type: "cancel", ids: [old.id] });
+     }
+-    worker.postMessage({ id, text });
++    worker.postMessage({ id, text, warm });
+   }
+   return item;
+ }
+ 
++// Um adiantado que vai mesmo ser falado deixa de ser adiantado: passa na frente da fila.
++function promote(item) {
++  if (!item.warm) return;
++  item.warm = false;
++  if (!item.finished) worker?.postMessage({ type: "promote", id: item.id });
++}
++
+ // true = falou (ou foi interrompido); false = use a voz do navegador.
+ // "next" é a frase seguinte: começa a gerar agora, enquanto esta toca, para não haver pausa entre as duas.
+ export function speakKokoro(text, next) {
+   halt(); // para a fala atual, mas guarda o que já foi adiantado
+   if (!ready) return null;
++  const found = made.get(text);
++  const { cache } = stats;
++  if (found) { cache.hits++; if (found.fromWarm) cache.warmHits++; promote(found); } else cache.misses++;
+   return new Promise((resolve) => {
+     const job = current = {
+-      t0: performance.now(), chars: text.length,
++      t0: performance.now(), chars: text.length, hit: Boolean(found),
+       done(ok) {
+         if (current !== job) return;
+         clearTimeout(job.timer);
+@@ -149,7 +168,31 @@ function halt() {
+ 
+ // Começa a gerar o áudio de uma frase que ainda vai ser falada (se o Kokoro já estiver pronto).
+ export function warmKokoro(text) {
+-  if (ready && worker && text) request(text);
++  if (!ready || !worker || !text) return;
++  if (!made.has(text)) stats.cache.warmed++;
++  request(text, true);
++}
++
++export const kokoroReady = () => ready && Boolean(worker);
++
++// A resposta final saiu: "spoken" são as frases que serão mesmo faladas. Os adiantados que ficaram
++// de fora (o texto final mudou) saem da fila do worker, para não atrasar os que valem.
++export function settleKokoro(spoken) {
++  if (!worker) return;
++  const keep = new Set(spoken);
++  const drop = [];
++  for (const [text, item] of made) {
++    if (!item.warm) continue;
++    if (keep.has(text)) { promote(item); continue; }
++    made.delete(text);
++    waiting.delete(item.id);
++    drop.push(item.id);
++    stats.cache.wasted++;
++    if (item.finished) stats.cache.wastedMs += item.ms; // já tinha sido gerado: tempo perdido
++  }
++  if (drop.length) worker.postMessage({ type: "cancel", ids: drop });
++  const c = stats.cache;
++  if (c.warmed || c.hits || c.misses) console.info(`[kokoro] cache: ${c.hits} acertos (${c.warmHits} adiantados), ${c.misses} erros, ${c.wasted} adiantados perdidos (${c.wastedMs} ms)`);
+ }
+ 
+ export function stopKokoro() {
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index ac58c93..d9c1de0 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -1120,6 +1120,8 @@ class EnglishTutor extends HTMLElement {
+     const ai = !sure && !auto;
+     if (ai && this.step >= LIGHT) right = "";
+     const result = { right: ai ? "" : right, why, talk, spoken: [right, ...talk].filter(Boolean).join(" ") };
++    // O modo voz adianta o áudio das frases prontas, mas só do texto que já passou pelo tidy(): o que ele cortaria nunca é adiantado.
++    if (streaming && this.fast) { this.draftTalk = talk; this.dispatchEvent(new Event("tutor-draft")); }
+     const nodes = [];
+     if (right) {
+       const sentence = element("p", "sentence");
+@@ -1352,7 +1354,6 @@ class EnglishTutor extends HTMLElement {
+       this.tokens += 1;
+       this.raw += text;
+       this.answer = clean(this.raw);
+-      if (this.fast) this.dispatchEvent(new Event("tutor-token")); // o modo voz já prepara o áudio das frases prontas
+       if (!this.answer.trim() || this.translating || this.scripted()) return;
+       const asked = this.history.at(-1);
+       this.frame ||= requestAnimationFrame(() => this.render(asked.label ? "" : asked.content, true)); // no máximo uma atualização por quadro
+diff --git a/Publicar/juju/voz-aquecer.test.mjs b/Publicar/juju/voz-aquecer.test.mjs
+new file mode 100644
+index 0000000..14893bb
+--- /dev/null
++++ b/Publicar/juju/voz-aquecer.test.mjs
+@@ -0,0 +1,67 @@
++import { test, mock } from "node:test";
++import assert from "node:assert/strict";
++
++const element = () => {
++  const found = new Map();
++  return {
++    dataset: {}, textContent: "", value: "", hidden: false, children: [{ setAttribute() { } }, { setAttribute() { } }],
++    classList: { add() { }, remove() { } }, setAttribute() { }, append() { }, after() { },
++    querySelector(s) { if (!found.has(s)) found.set(s, element()); return found.get(s); },
++  };
++};
++const posted = [], mics = [];
++let worker;
++globalThis.window = globalThis;
++globalThis.Worker = class { constructor() { worker = this; } postMessage(m) { posted.push(m); } terminate() { } };
++globalThis.AudioContext = class {
++  state = "running"; destination = {}; resume() { return Promise.resolve(); }
++  createBuffer() { return { copyToChannel() { } }; }
++  createBufferSource() { return { connect() { }, start() { }, stop() { } }; }
++};
++globalThis.location = { origin: "http://x", search: "" };
++globalThis.console.info = () => { };
++globalThis.speechSynthesis = { getVoices: () => [], cancel() { }, speak() { } };
++globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
++const made = [];
++globalThis.document = {
++  createElement: () => ({ content: {}, set innerHTML(_) { made.push(this.content.firstChild = element()); } }),
++  addEventListener() { },
++};
++class Recognition {
++  constructor() { mics.push(this); }
++  start() { } abort() { }
++  say(text) { this.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: true })] }); }
++}
++const { setupVoice } = await import("./voz.js");
++
++test("adianta só depois do ready, só frases completas, e cancela as que o texto final não usa", () => {
++  mock.timers.enable({ apis: ["setTimeout"] });
++  const tutor = Object.assign(new EventTarget(), {
++    shadowRoot: element(), choice: { lang: "en" }, busy: false, scroll() { }, reply: element(), send() { },
++  });
++  setupVoice(tutor, Recognition, { en: { speech: "en-US", name: "inglês" } });
++  const [, tabs] = made;
++  tabs.children[1].onclick(); // aba "Voz"
++  mics.at(-1).say("Hello there.");
++  mock.timers.tick(700); // enviado: a Juju passa a "pensar"
++
++  const draft = (...lines) => { tutor.draftTalk = lines; tutor.dispatchEvent(new Event("tutor-draft")); };
++
++  draft("How are you? What is your name");
++  assert.equal(posted.length, 0, "Kokoro ainda não está pronto: não adianta, e não marca como adiantado");
++
++  worker.onmessage({ data: { type: "ready", device: "wasm", loadMs: 1, warmMs: 1 } });
++  draft("How are you? What is your name");
++  assert.deepEqual(posted.map((m) => m.text), ["How are you?"], "a última frase pode estar incompleta: fica de fora");
++  draft("How are you? What is your name? Nice");
++  draft("How are you? What is your name? Nice");
++  assert.deepEqual(posted.map((m) => m.text), ["How are you?", "What is your name?"], "cada frase só uma vez");
++  assert.ok(posted.every((m) => m.warm === true));
++
++  // O texto final trocou a segunda pergunta: a adiantada sai da fila do worker.
++  tutor.lastResult = { talk: ["How are you?", "Where do you live?"], spoken: "How are you? Where do you live?" };
++  tutor.dispatchEvent(new Event("tutor-idle"));
++  const cancel = posted.find((m) => m.type === "cancel");
++  assert.deepEqual(cancel.ids, [posted[1].id]);
++  mock.timers.reset();
++});
+diff --git a/Publicar/juju/voz.js b/Publicar/juju/voz.js
+index f6cfa24..57106b5 100644
+--- a/Publicar/juju/voz.js
++++ b/Publicar/juju/voz.js
+@@ -1,6 +1,6 @@
+ // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
+ import { bestVoice } from "./voz-escolha.js";
+-import { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
++import { kokoroReady, prepareKokoro, settleKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
+ 
+ // Quanto esperar em silêncio antes de enviar (ms). Ajuste aqui depois de testar com alunos reais.
+ const SILENCE = 1000; // frase fechada pelo navegador, sem sinal claro de que acabou
+@@ -156,6 +156,8 @@ export function setupVoice(tutor, Recognition, langs) {
+     halt();
+     if (!active) return;
+     if (tutor.busy) return set("thinking");
++    settleKokoro([]); // nova vez do aluno: nada do que foi adiantado antes serve mais
++    warmedTexts.clear();
+     set("listening");
+     const mine = turn;
+     let heard = "", before = ""; // "before" guarda o que veio antes de o navegador reiniciar o microfone
+@@ -170,7 +172,7 @@ export function setupVoice(tutor, Recognition, langs) {
+       caption.textContent = `Você: ${text}`;
+       tutor.lastResult = null;
+       waiting = true;
+-      warmed = 0;
++      warmedTexts.clear();
+       tutor.send(text);
+     };
+     send = finish;
+@@ -219,6 +221,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     const mine = turn;
+     const lang = langs[tutor.choice.lang].speech;
+     const parts = splitSpeech(text);
++    if (lang.startsWith("en")) settleKokoro(parts); // o que foi adiantado e não está aqui sai da fila
+     const next = () => {
+       if (mine !== turn) return;
+       clearTimeout(timer);
+@@ -254,15 +257,17 @@ export function setupVoice(tutor, Recognition, langs) {
+   }
+ 
+   // Enquanto a IA ainda escreve, já gera o áudio das frases completas: quando ela terminar, a fala sai na hora.
+-  let warmed = 0;
+-  tutor.addEventListener("tutor-token", () => {
+-    if (!active || state !== "thinking" || tutor.choice.lang !== "en") return;
+-    const text = (tutor.answer || "").split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join(" ");
+-    const parts = splitSpeech(text);
+-    if (parts.length <= warmed) return;
++  // Só adianta depois que o Kokoro está pronto, e a partir do texto que já passou pelo tidy() do tutor.
++  const warmedTexts = new Set(); // frases já adiantadas neste turno
++  tutor.addEventListener("tutor-draft", () => {
++    if (!active || state !== "thinking" || tutor.choice.lang !== "en" || !kokoroReady()) return;
++    const parts = splitSpeech((tutor.draftTalk || []).join(" "));
+     // A última parte pode estar incompleta: só as anteriores são seguras.
+-    parts.slice(warmed, -1).forEach((part) => warmKokoro(part));
+-    warmed = Math.max(warmed, parts.length - 1);
++    for (const part of parts.slice(0, -1)) {
++      if (warmedTexts.has(part)) continue;
++      warmedTexts.add(part);
++      warmKokoro(part);
++    }
+   });
+ 
+   // O tutor terminou de responder.
+@@ -281,6 +286,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     if (!result) {
+       // Resposta falhou ou foi interrompida: não deixa a frase presa na caixa de texto.
+       root.querySelector("textarea").value = "";
++      settleKokoro([]);
+       return pause(`${tutor.reply.textContent} Toque na Juju para tentar de novo.`);
+     }
+     say(show());
+@@ -309,6 +315,7 @@ export function setupVoice(tutor, Recognition, langs) {
+     tutor.fast = false;
+     waiting = false;
+     halt();
++    settleKokoro([]);
+     lock?.release().catch(() => { });
+     lock = null;
+     chat.classList.remove("voicing");

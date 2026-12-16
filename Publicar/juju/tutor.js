@@ -3,6 +3,7 @@ import { applyRules } from "./rules.js";
 import { applyLocal } from "./local.js";
 import { writtenInPortuguese } from "./idioma.js";
 import { setupVoice } from "./voz.js";
+import { mark } from "./medida.js";
 import { bestVoice } from "./voz-escolha.js";
 import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
 import { MODELS, LIGHT, indicePadrao } from "./modelo.js";
@@ -1120,6 +1121,8 @@ class EnglishTutor extends HTMLElement {
     const ai = !sure && !auto;
     if (ai && this.step >= LIGHT) right = "";
     const result = { right: ai ? "" : right, why, talk, spoken: [right, ...talk].filter(Boolean).join(" ") };
+    // O modo voz adianta o áudio das frases prontas, mas só do texto que já passou pelo tidy(): o que ele cortaria nunca é adiantado.
+    if (streaming && this.fast) { this.draftTalk = talk; this.dispatchEvent(new Event("tutor-draft")); }
     const nodes = [];
     if (right) {
       const sentence = element("p", "sentence");
@@ -1266,6 +1269,7 @@ class EnglishTutor extends HTMLElement {
     if (!this.fast) await this.checking; // no modo voz, a conferência roda junto com a IA (e é esperada no fim)
     // Se a resposta foi cancelada ou o professor reiniciou enquanto conferia, não envia.
     if (turn !== this.turn || pending !== this.pending || !this.loaded) return;
+    mark("ia-pedido"); // medição do modo voz (sem efeito fora dele)
     this.worker.postMessage({ type: "chat", messages: pending, maxTokens: this.fast ? 100 : undefined });
   }
 
@@ -1348,11 +1352,10 @@ class EnglishTutor extends HTMLElement {
     }
     if (type === "token") {
       this.watch(REPLY_TIMEOUT);
-      if (!this.raw) { this.firstToken = Date.now(); this.tokens = 0; }
+      if (!this.raw) { this.firstToken = Date.now(); this.tokens = 0; mark("primeiro-token"); }
       this.tokens += 1;
       this.raw += text;
       this.answer = clean(this.raw);
-      if (this.fast) this.dispatchEvent(new Event("tutor-token")); // o modo voz já prepara o áudio das frases prontas
       if (!this.answer.trim() || this.translating || this.scripted()) return;
       const asked = this.history.at(-1);
       this.frame ||= requestAnimationFrame(() => this.render(asked.label ? "" : asked.content, true)); // no máximo uma atualização por quadro
