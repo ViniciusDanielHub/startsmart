@@ -1,0 +1,483 @@
+===== index.html =====
+88-@media(max-width:520px){.view .ss-lang-row>.ccard{flex-basis:min(78vw,245px)}}
+89-</style><style>
+90:/* Versão 12: cartão Juju com fotografia intacta e textos exclusivamente abaixo */
+91-.ltgrid .lcard.ju{display:flex;flex-direction:column;aspect-ratio:auto;min-height:0;background:#11131e;isolation:isolate;overflow:hidden;text-decoration:none;color:#fff}
+92-.ltgrid .lcard.ju .ju-card-photo{position:relative;display:block;flex:none;overflow:hidden;line-height:0;width:100%;aspect-ratio:1000/563;background:#0b1430}
+93-.ltgrid .lcard.ju .ju-card-photo img{position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;z-index:auto;transform:none}
+94-.ltgrid .lcard.ju:hover .ju-card-photo img{transform:scale(1.025)}
+95-.ltgrid .lcard.ju .ju-card-body{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:11px;padding:18px 20px 20px;background:linear-gradient(140deg,#171626,#101423);flex:1;box-sizing:border-box}
+96-.ltgrid .lcard.ju .ju-card-body .lc-chip{position:static;display:inline-flex;max-width:100%;font-size:11px;letter-spacing:.065em;color:#fff;background:rgba(55,66,92,.75);border:1px solid rgba(255,255,255,.19);backdrop-filter:none;white-space:norma
+97-.ltgrid .lcard.ju .ju-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+98-.ltgrid .lcard.ju .ju-card-footer .lc-tx{min-width:0}
+--
+318-  </div>
+319-  <video playsinline controls preload="none" poster="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGB
+320:    <source src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAJK+bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAgCAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAQAh0cmF
+321-  </video>
+322-</dialog>
+323-<script>
+324-(() => {
+325-  const dialog = document.getElementById('ss-personal-film');
+326-  const video = dialog.querySelector('video');
+327-  document.addEventListener('click', event => {
+328-    if (!event.target.closest('.ss-personal-photo')) return;
+--
+1384-<a class="tile ta" href="#v-fonoaudiologa"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAgMDAwMDBAcFBAQEBAkGBwUHCgkLCwoJCgoMDREODAwQDAoKDhQPEBESExMTCw4UFhQSFhESExL/2wBDAQMDAwQEBAgFBQgSDAoMEhISEhISEhISEhISEhISEhISE
+1385-<a class="tile ta" href="#v-psicologa"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJ
+1386:<a class="tile ta" href="#v-tecnico-ti"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAgMDAwMDBAcFBAQEBAkGBwUHCgkLCwoJCgoMDREODAwQDAoKDhQPEBESExMTCw4UFhQSFhESExL/2wBDAQMDAwQEBAgFBQgSDAoMEhISEhISEhISEhISEhISEhISEhIS
+1387-<div class="rcsec rcin" id="gravadas"><a class="rcard" id="rcard" href="https://api.whatsapp.com/send?phone=5511988438295" target="_blank" rel="noopener"><span class="rc-tx"><span class="rc-chip" data-i18n="rc_chip">Entrega em até 7 dias</span><
+1388-</div></section>
+1389-
+1390-<section class="sec" id="depoimentos"><div class="head"><h2 data-i18n="s_dep">Depoimentos de Alunos</h2><a href="#v-depoimentos" data-i18n="all">Ver todos ›</a></div>
+1391-<div class="row d">
+1392-<a class="tile td" href="#" data-video="dep-financeira"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQU
+1393-<a class="tile td" href="#" data-video="dep-logistica"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwQDAwQEBAQFBQQFBwsHBwYGBw4KCggLEA4RERAOEA8SFBoWEhMYEw8QFh8XGBsbHR0dERYgIh8cIhocHRz/2wBDAQUFBQcGBw0HBw0cEhASHBwcHBwcHBwcH
+1394-<a class="tile td" href="#" data-video="dep-ti"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwQDAwQEBAQFBQQFBwsHBwYGBw4KCggLEA4RERAOEA8SFBoWEhMYEw8QFh8XGBsbHR0dERYgIh8cIhocHRz/2wBDAQUFBQcGBw0HBw0cEhASHBwcHBwcHBwcHBwcHBwc
+--
+1406-<script>
+1407-(function(){
+1408:var D={"cta_free_assessment": ["Agende sua avaliação gratuita", "Book your free assessment", "Agenda tu evaluación gratuita", "Réservez votre évaluation gratuite", "Prenota la tua valutazione gratuita"], "cta_course": ["Quero começar este curso"
+1409-try{L=localStorage.getItem('ss-lang')||''}catch(e){}
+1410-var TZ={'Europe/Madrid':'ES','Atlantic/Canary':'ES','Europe/Paris':'FR','Europe/Lisbon':'PT','Atlantic/Azores':'PT','America/Sao_Paulo':'BR','America/Manaus':'BR','America/Fortaleza':'BR','America/Bahia':'BR','America/Recife':'BR','America/Belem
+1411-CL_={IT:'it',ES:'es',MX:'es',AR:'es',CO:'es',CL:'es',PE:'es',UY:'es',VE:'es',EC:'es',BO:'es',PY:'es',PA:'es',CR:'es',GT:'es',CU:'es',DO:'es',FR:'fr',MC:'fr',BR:'pt',PT:'pt',AO:'pt',MZ:'pt',US:'en',CA:'en',GB:'en',IE:'en',AU:'en',NZ:'en'};
+1412-function detect(){var z='',c='',l='',i,ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];
+1413-try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+1414-c=TZ[z]||'';
+1415-for(i=0;i<ls.length&&!c;i++){var m=/[-_]([A-Za-z]{2})$/.exec(ls[i]);if(m)c=m[1].toUpperCase()}
+1416-l=CL_[c]||'';
+--
+1477-D.ss_real_alt=['Duas pessoas praticando inglês juntas','Two people practicing English together','Dos personas practicando inglés juntas','Deux personnes pratiquant l’anglais ensemble','Due persone che praticano l’inglese insieme'];
+1478-function ssPersonalOnly(){return '<section class="ss-personal-section"><h3>'+t('p2_t')+'</h3><p class="ss-personal-intro">Bring English into your meetings, celebrations, outings and talks. Our team joins you in person, helping you communicate wi
+1479:'<div class="ss-real-card"><span class="ss-real-gallery"><button type="button" class="ss-personal-photo" aria-haspopup="dialog" aria-label="Play the Personal English video"><img src="data:image/webp;base64,UklGRv7wAgBXRUJQVlA4IPLwAgAQWQudASoUBWM
+1480-''}
+1481-
+1482-D.ct14=['Inglês<br>Presencial','In-Person<br>English','Inglés<br>Presencial','Anglais en<br>présentiel'];
+1483-D.c15=['Inglês até você, no local que você escolher.','English comes to you, wherever you choose.','El inglés llega hasta ti, donde tú elijas.','L’anglais vient à vous, où vous voulez.'];
+1484-D.ip_t=['Inglês Presencial','In-Person English','Inglés Presencial','Anglais en présentiel'];
+1485-D.cat2=['Aulas presenciais no local que você escolher e apoio para a sua jornada internacional.','In-person lessons wherever you choose, plus support for your international journey.','Clases presenciales donde tú elijas y apoyo para tu camino in
+1486-D.lt_more=['Conteúdo exclusivo do Let’s Talk','Exclusive Let’s Talk content','Contenido exclusivo de Let’s Talk','Contenu exclusif Let’s Talk'];D.lt_more_s=['Podcast e biblioteca digital para continuar praticando entre um encontro e outro.','A p
+1487-var IMG_PRES='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo
+1488-var PC={ph:0,cat:'ph-c',talk:'ph-t',lib:'ph-l',courses:'ph-c',svc:'ph-s',pod:'ph-p',dep:'ph-d'};
+1489:var PG={'global-services':'gs','sobre':'about','cursos':'courses','servicos':'svc','depoimentos':'dep','podcast':'pod','imersao-lon':'immv','imersao-nyc':'immv','imersao-mad':'immv','imersao-par':'immv','aulas-particulares':'cat','aulas-negocios
+1490:var TS={'global-services':['gsv_h','gsv_tag'],'cursos':['n_courses','cur_s'],'servicos':['n_services','svc_s'],'depoimentos':['n_dep','dep_s'],'podcast':['p5_t','p5_s'],'aulas-particulares':['p1_t','cat1'],'aulas-negocios':['an_t','an_s'],'aulas
+1491-var WA='https://wa.me/5511988438295';
+1492-var ASSESSMENT_URL='https://calendar.app.google/6KwHsfbWDJt9TNPz5';
+1493-var ASSESSMENT_TEXT='Clique aqui e agende avaliação do seu inglês gratuitamente';
+1494-var ED_NUM='5511988438295',ED_SHOW='(11) 98843-8295',ED_LAST=null,ED_P={1:{n:'Tamires',num:'5511957930353',show:'(11) 95793-0353'},2:{n:'Sara',num:'5511949556332',show:'(11) 94955-6332'}};
+1495-function edClose(){var m=document.getElementById('edm');if(!m||m.hidden)return;m.hidden=true;document.documentElement.style.overflow='';if(ED_LAST&&ED_LAST.focus)ED_LAST.focus()}
+1496-function edOpen(op,n){var m=document.getElementById('edm');ED_LAST=op||null;
+1497-if(!m){m=document.createElement('div');m.id='edm';m.className='vm';m.hidden=true;document.body.appendChild(m);m.addEventListener('click',function(e){if(e.target===m||e.target.closest('.vm-x'))edClose()})}
+1498-var P=ED_P[n]||ED_P[1],url='https://api.whatsapp.com/send?phone='+P.num+'&text='+encodeURIComponent(t('ed_m'+n));
+--
+1503-
+1504-var IMG_WG='data:image/webp;base64,UklGRuygAQBXRUJQVlA4IOCgAQCQYwSdASrAA1gCPi0UiEMhoSEUKpVsGALEsbd3epp03c6D4i2b9X+/33n+e/bz/AfuD8pXIfaJ7x+8f57/p/4/3Zf+r/W9dvXP7a+l76N/Ef+D/K/lz82f+H+23u4/qv+r/935//QZ/Rv7//4v8r/pv20+oH/h/dP3uful6nv20/a/3Zf+r+3vvK
+1505:/* Juju: assistente de IA de idiomas. Para apontar o botão para o chat dela, coloque o link em JUJU_URL. */
+1506:var IMG_JU='data:image/webp;base64,UklGRnwVAQBXRUJQVlA4IHAVAQDQ7wOdASroAzMCPm0ylUckIzMrp1TrYmANiWRLTm3kRqB66FLN3BONaPZ3txcfvnP+D8J+EB6VlAvmeZk1Gbzhp83hX3g1E/9j8uu8jFR6X/Mf5T/bf379vvnR4l7L/PP37/K/5j+///j/XfcX/S8hPdP+Z/3vSF87/e/+Z/i/9Z+0Py5/5//b/0
+1507:D.ju_t=["Juju, assistente de idiomas com IA", "Juju, your AI language assistant", "Juju, asistente de idiomas con IA", "Juju, assistante de langues IA", "Juju, assistente di lingue con IA"];D.ju_s=["Converse e pratique idiomas a qualquer hora.",
+1508:function juCard(){return '<a class="lcard ju" href="#v-juju"><span class="ju-card-photo"><img src="'+IMG_JU+'" alt="Juju, mascote da Start Smart"></span><span class="ju-card-body"><span class="lc-chip">'+t('ju_chip')+'</span><span class="ju-card
+1509:function juView(h){var u=JUJU_URL||('https://wa.me/5511988438295?text='+encodeURIComponent(t('ju_msg')));var VZ=['<div class="ju-typing"><i></i><i></i><i></i></div><span class="ju-bub">'+t('ju_hi')+'</span>','<div class="ju-eq"><i></i><i></i><i>
+1510-var ft=[['ju_a1','ju_a1d','💬'],['ju_a2','ju_a2d','🎧'],['ju_a3','ju_a3d','🚀']].map(function(x,i){return '<div class="ju-ft" style="--n:'+i+';--c1:'+CL[i][0]+';--c2:'+CL[i][1]+'"><span class="ju-no" aria-hidden="true">0'+(i+1)+'</span><i class="ju
+1511-setTimeout(function(){var el=document.querySelectorAll('.ju-ft,.ju-lg'),all=function(){[].forEach.call(el,function(e){e.classList.add('in')})};try{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.
+1512:return h+'<div class="ju-hero"><img src="'+IMG_JU2+'" alt="Juju"><div class="ju-tx"><small class="ju-k">'+t('ju_k')+'</small><h3>'+t('ju_h')+'</h3><p>'+t('ju_p')+'</p><a class="btn red" href="'+u+'" target="_blank" rel="noopener">'+t('ju_btn')+'
+1513-/* Grupos de WhatsApp do Let's Talk: cole o link de convite do grupo no lugar de '' (ex.: 'https://chat.whatsapp.com/XXXX'). Sem link, o botão abre uma conversa pedindo a entrada. */
+1514-var WG=[['wg_l1','wg_d1','','#2fd06b'],['wg_l2','wg_d2','','#f2b01e'],['wg_l3','wg_d3','','#ff5a4d']];
+1515-var WG_NUM='5511988438295',WG_LAST=null;
+1516-function wgClose(){var m=document.getElementById('wgm');if(!m||m.hidden)return;m.hidden=true;document.documentElement.style.overflow='';if(WG_LAST&&WG_LAST.focus)WG_LAST.focus()}
+1517-function wgOpen(op){var m=document.getElementById('wgm');WG_LAST=op||null;
+1518-if(!m){m=document.createElement('div');m.id='wgm';m.className='vm';m.hidden=true;document.body.appendChild(m);m.addEventListener('click',function(e){if(e.target===m||e.target.closest('.vm-x'))wgClose()})}
+1519-var rows=WG.map(function(g,i){var lv=t(g[0]),url=g[2]||('https://api.whatsapp.com/send?phone='+WG_NUM+'&text='+encodeURIComponent(t('wg_msg').replace('%',lv)));
+1520-return '<div class="wg-row" style="--c:'+g[3]+'"><span class="wg-n" aria-hidden="true">'+(i+1)+'</span><div class="wg-i"><b>'+lv+'</b><span>'+t(g[1])+'</span></div><a class="wg-b" href="'+url+'" target="_blank" rel="noopener"><svg viewBox="0 0 2
+--
+1672-  mount($('pb'),v[3],v[4]||'lesson');
+1673-}
+1674:}var courseMedia = {"negocios-saude":[null,"data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAEXobW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAOpgAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAA
+1675-var selectedMedia = courseMedia[k === 'english-finance' ? 'negocios-financas' : k];
+1676-if (selectedMedia) {
+1677-  var courseVideo = document.createElement('video');
+1678-  courseVideo.controls = true;
+1679-  courseVideo.playsInline = true;
+1680-  courseVideo.preload = selectedMedia[0] ? 'none' : 'metadata';
+1681-  if (selectedMedia[0]) courseVideo.poster = selectedMedia[0];
+1682-  courseVideo.src = selectedMedia[1];
+--
+1686-}
+1687-cta(/^(fonoaudiologa|psicologa|tecnico-ti)$/.test(k)?'cta_svc':'cta_course');return}
+1688:var m=TS[k],h=head(t(m[0]),t(m[1]),/^(pod|lib)$/.test(p)?'v-lets-talk':p=='juju'?'v-ecossistema':/^(courses|svc|dep|eco)$/.test(p)?'inicio':'programas',(p=='eco'||p=='juju')?PC.talk:PC[p]);
+1689-if(p=='courses'){var T=[].slice.call(document.querySelectorAll('#cursos .row .tile')),nfh=((T[0]&&T[0].querySelector('.nf'))||{outerHTML:''}).outerHTML,im=function(i){var x=T[i]&&T[i].querySelector('img');return x?x.src:''},
+1690-cd=function(tile,cap){return '<div class="ccard">'+tile+'<p>'+t(cap)+'</p></div>'},gp=function(title,cards){return '<h3>'+title+'</h3><div class="cgrid">'+cards.join('')+'</div>'},
+1691-BN=[['negocios-saude',IMG_SAU,6],['negocios-ti',EI_IMG,1],['negocios-financas',IMG_FIN,7],['negocios-comercio-exterior','data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAgMDAwMDBAcFBAQEBAkGBwUHCgkLCwoJCgoMDREODAwQDAoKDhQPEBESE
+1692-view.innerHTML=h
+1693-+gp(t('ai_t'),[cd(mkTile('#v-ingles-basico',IMG_BASIC,'ct11','c12',nfh),'c12'),cd(mkTile('#v-ingles-intermediario',IMG_INTER,'ct12','c13',nfh,'6.2cqw'),'c13'),cd(mkTile('#v-ingles-avancado',IMG_ADV,'ct13','c14',nfh),'c14')])
+1694-+gp(t('an_t'),BN.map(function(x){return cd(mkTile('#v-'+x[0],x[1],'bn'+x[2],'bns'+x[2],nfh),'bns'+x[2])}))
+1695-+'<div class="rcsec rcin">'+((document.getElementById('rcard')||{outerHTML:''}).outerHTML.replace(' id="rcard"',''))+'</div>'
+1696-+ssPersonalOnly()
+--
+1705-view.innerHTML=h+(p=='eco'?'<h3>'+t('eco_more')+'</h3><p class="ltsub">'+t('eco_more_s')+'</p>':'')+'<div class="ltgrid'+(p=='eco'?' ecosystem-grid':'')+'">'+(p=='eco'?juCard()+tl('#v-podcast',IMG_POD,'p5_t','p5_s','pod')+'<a class="lcard wa" hr
+1706-else if(p=='gs'){var gw=function(m){return 'https://wa.me/5511988438295?text='+encodeURIComponent(t(m))},gc=function(i,im,st){return '<article class="gsv-card gsv-rv" style="--n:'+(i-1)+'"><span class="gsv-im"><img src="'+GS_IMG[im]+'" alt="" lo
+1707:else if(p=='juju'){view.innerHTML=juView(h)}
+1708-else if(p=='lib'){view.innerHTML=h+'<div id="lb" style="margin-top:26px"></div>';libView()}}
+1709-function anim(el){if(route.s)return;el.classList.remove('pg-in');void el.offsetWidth;el.classList.add('pg-in');el.addEventListener('animationend',function f(){el.classList.remove('pg-in');el.removeEventListener('animationend',f)})}
+1710-function route(){var h=location.hash.slice(1),k=h.indexOf('v-')==0&&h.slice(2);
+1711-if(k==='lets-talk'||k==='imersoes'||/^imersao-/.test(k)){location.replace('#v-servicos');return;}
+1712:if(['ecossistema','podcast','biblioteca','juju','community'].includes(k)){
+1713-  location.replace(new URL('alunos.html?recurso='+k,location.href));
+1714-  return;
+1715-}
+1716-
+1717-if(h!==route.cur){route.prev=route.cur;route.cur=h}
+1718:[].forEach.call(document.querySelectorAll('.nav nav a,#drawer a'),function(a){a.classList.toggle('on',a.getAttribute('href')=='#'+((k&&(V[k]||PG[k]))?((k=='podcast'||k=='biblioteca')?'v-lets-talk':(k=='imersoes'||/^imersao-/.test(k))?'v-servicos
+1719-if(k&&(V[k]||PG[k])){show(k);home.hidden=true;view.hidden=false;anim(view);document.body.classList.add('inview');if(!route.s)scrollTo(0,0)}
+1720-else if(document.body.classList.contains('inview')){view.hidden=true;view.innerHTML='';home.hidden=false;anim(home);document.body.classList.remove('inview');var el=h&&$(h);if(el)el.scrollIntoView();else scrollTo(0,0)}}
+1721-var ITD={"cat2": "Lezioni in presenza nel luogo che scegli e supporto per il tuo percorso internazionale.", "an_t": "Inglese per la tua Professione", "an_s": "<b>Inglese strategico per la tua professione</b><br>Sviluppa l’inglese di cui hai davv
+1722-D.gsv_h[0]="Viagens de Lazer e Negócios. Conexões Internacionais.";var GSX={"gsv_k": ["Start Smart Global Services", "Start Smart Global Services", "Start Smart Global Services"], "gsv_h": ["Viajes de Ocio y Negocios. Conexiones Internacionales.
+1723-function PIT(){for(var k in ITD){if(D[k])D[k][4]=ITD[k]}}
+1724:var XTD={"Sobre nós": "Chi siamo", "Não ensinamos apenas idiomas.": "Non insegniamo solo le lingue.", "Desenvolvemos pessoas capazes de se comunicar com confiança em um mundo sem fronteiras.": "Formiamo persone capaci di comunicare con sicurezza
+1725-var XQ=0;function XI18(){var it=(L==='it'),w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,a=[];while(n=w.nextNode())a.push(n);
+1726-a.forEach(function(n){var p=n.parentElement;if(!p||p.closest('script,style'))return;if(n.__o===undefined){var k=n.nodeValue.replace(/\s+/g,' ').trim();n.__k=k;n.__o=XTD[k]?n.nodeValue:null}
+1727-if(n.__o===null)return;if(it){var m=n.__o.match(/^(\s*)[\s\S]*?(\s*)$/);n.nodeValue=m[1]+XTD[n.__k]+m[2]}else n.nodeValue=n.__o});
+1728:['alt','aria-label','title'].forEach(function(at){[].forEach.call(document.querySelectorAll('['+at+']'),function(e){if(e.closest('#juju'))return;e.__a=e.__a||{};if(e.__a[at]===undefined){var v=e.getAttribute(at);e.__a[at]=XAD[v]?v:null}var o=e._
+1729-[['meta[name=description]'],['meta[property="og:description"]'],['meta[name="twitter:description"]']].forEach(function(q){var m=document.querySelector(q[0]);if(!m)return;if(m.__o===undefined)m.__o=m.getAttribute('content');m.setAttribute('conten
+1730-var ol=document.querySelector('meta[property="og:locale"]');if(ol){if(ol.__o===undefined)ol.__o=ol.getAttribute('content');ol.setAttribute('content',it?'it_IT':ol.__o)}}
+1731-try{new MutationObserver(function(){clearTimeout(XQ);XQ=setTimeout(XI18,40)}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+1732-function apply(){PIT();rcHref();imHref();gsHref();document.documentElement.lang={pt:'pt-BR',en:'en',es:'es',fr:'fr',it:'it'}[L];
+1733-[].forEach.call(document.querySelectorAll('[data-i18n]'),function(e){var v=t(e.getAttribute('data-i18n'));if(e.hasAttribute('data-html'))e.innerHTML=v;else e.textContent=v});
+1734-$('lcur').textContent=L.toUpperCase();
+1735-[].forEach.call(document.querySelectorAll('#lmenu button'),function(b){b.setAttribute('aria-current',b.getAttribute('data-l')==L)});XI18()}
+1736-var lb=$('lbtn'),lm=$('lmenu');
+--
+1845-
+1846-<style>
+1847:#juju{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:80;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:10px;text-decoration:none;font-family:Montserrat,san
+1848:#juju .jb{position:relative;width:104px;height:104px;border-radius:50%;flex:none;animation:jFloat 3.2s ease-in-out infinite;transition:transform .2s ease}
+1849:#juju .jb::before,#juju .jb::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #e11d2e;opacity:0;animation:jPulse 2.4s ease-out infinite}
+1850:#juju .jb::after{animation-delay:1.2s}
+1851:#juju img{position:relative;width:100%;height:100%;display:block;border-radius:50%;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
+1852:#juju:hover .jb,#juju:focus-visible .jb{transform:scale(1.1) rotate(-4deg)}
+1853:#juju:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:16px}
+1854:#juju .jt{position:relative;margin-bottom:34px;max-width:200px;padding:10px 14px;border-radius:16px 16px 4px 16px;background:#fff;color:#0b1b4d;font-weight:700;font-size:13px;line-height:1.3;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transfo
+1855:#juju.show .jt,#juju:hover .jt,#juju:focus-visible .jt{opacity:1;transform:none}
+1856:#juju .jt b{color:#e11d2e}
+1857-@keyframes jFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+1858-@keyframes jPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+1859:@media(max-width:560px){#juju .jb{width:80px;height:80px}#juju .jt{font-size:12px;max-width:150px;margin-bottom:24px}}
+1860:@media(prefers-reduced-motion:reduce){#juju .jb,#juju .jb::before,#juju .jb::after{animation:none}#juju .jb::before,#juju .jb::after{display:none}}
+1861-</style>
+1862:<a id="juju" role="img" style="cursor:default" onclick="event.preventDefault();event.stopPropagation();return false" aria-label="Juju, assistente da Start Smart">
+1863:  <span class="jb"><img src="data:image/webp;base64,UklGRr5aAABXRUJQVlA4WAoAAAAQAAAAZwEAZwEAQUxQSDkRAAABz6e4jRSHgf6rzlz4R0QK/xpuDJSh8lrCcSRJjtKz3YgDxn+D4UahfxH9nwDkLezpjOXRQCtFMVlkUgHvi0xKscWkBJtMCrHNpMA2wKQ9TrA9DtEoe8Qpdj6POgJYc2wBK/xasl32b1vLJ
+1864:  <span class="jt" id="jujuTxt"></span>
+1865-</a>
+1866-<script>(function(){
+1867:var T={pt:"Oi! Eu sou a <b>Juju</b> \u{1F44B} Clique e fale comigo!",en:"Hi! I\u2019m <b>Juju</b> \u{1F44B} Click and talk to me!",es:"\u00A1Hola! Soy <b>Juju</b> \u{1F44B} \u00A1Haz clic y habla conmigo!",it:"Ciao! Sono <b>Juju</b> \u{1F44B} Cl
+1868-var L="pt";try{L=(localStorage.getItem("ss-lang")||navigator.language||"pt").slice(0,2).toLowerCase()}catch(e){}
+1869-if(!T[L])L="pt";
+1870:var el=document.getElementById("juju"),tx=document.getElementById("jujuTxt");
+1871:var AL={pt:["Juju, assistente da Start Smart","Juju, mascote A.I. da Start Smart"],en:["Juju, Start Smart assistant","Juju, Start Smart A.I. mascot"],es:["Juju, asistente de Start Smart","Juju, mascota A.I. de Start Smart"],fr:["Juju, assistante
+1872-function setT(){try{var l=localStorage.getItem("ss-lang");if(l&&T[l])L=l}catch(e){}tx.innerHTML=T[L];el.setAttribute("aria-label",AL[L][0]);var im=el.querySelector("img");if(im)im.setAttribute("alt",AL[L][1])}
+1873-document.addEventListener("click",function(){setTimeout(setT,80)});
+1874-setT();
+1875-setTimeout(function(){setT();el.classList.add("show");setTimeout(function(){el.classList.remove("show")},6000)},2500);
+1876-setInterval(function(){setT();el.classList.add("show");setTimeout(function(){el.classList.remove("show")},5000)},25000);
+1877-})();</script>
+1878-
+1879-<script>
+--
+2428-<div class="ab-2"><article><p class="ab-k">Nossa história</p><p>Criada nos Estados Unidos e com seu modelo de atuação introduzido no Brasil entre 2020 e 2021, a Start Smart — Linguistic Intelligence Consulting nasceu com uma proposta diferenciad
+2429-<section class="ab-f"><div class="ab-ft"><p class="ab-k">Por trás da Start Smart</p><h2>Eduardo Arruda</h2><p class="ab-r">Founder &amp; Linguistic Consultant</p><p class="ab-i">Uma trajetória internacional que inspira uma nova forma de ensinar.
+2430:<div class="ab-fp"><div class="harvard-banner" role="heading" aria-level="3"><span class="harvard-top">Harvard University</span><br><span class="harvard-bottom">A Dream Turned Into a Pride</span></div><img src="data:image/webp;base64,UklGRlCuAAB
+2431-<section class="ab-g"><div class="ab-gp"><img src="data:image/webp;base64,UklGRuLvAQBXRUJQVlA4INbvAQAQkwadASqUAnADPjkYiUOiIaEiKNM9WEAHCWNtpciuINkcO4YX1fLv8haf2J9Avlf6P9uf8j+3HzNcq9+fw/8X/pf9//kv3Q+2H/T2z+4/97zOumv+z/mP9B/5P9H///qL/3P/l7b/6R/wv/X
+2432-<div class="ab-cta"><h3>Vamos conversar?</h3><a class="btn red" href="https://wa.me/5511988438295" target="_blank" rel="noopener">Agende sua avaliação gratuita</a></div>
+2433-</div></div></section>
+2434-
+2435-
+2436-
+2437-
+2438-<section class="sl" id="aulas"><div class="wrap">
+--
+2456-<section class="sl" id="ondemand"><div class="wrap"><p class="eyebrow script">Start Smart On Demand.</p><h2>Gramática avançada sob medida, pronta pra qualquer situação.</h2><p class=lead>Gravamos e entregamos suas aulas personalizadas em até set
+2457-<section class="sl" id="ecossistema"><div class="wrap"><p class="eyebrow script" data-i="eb2">Ecossistema de apoio.</p><h2 data-i="h2b">Tudo o que você precisa para evoluir.</h2><div class="eco"><div class="pan wd"><div class="ic" aria-hidden="t
+2458:<button type="button" class="lbx"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABogAAAOtCAIAAAA95HBeAABVeWNhQlgAAFV5anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAVVNqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjNiMmJiNWVjLTUzMmY
+2459-<button type="button" class="lbx"><img src="data:image/webp;base64,UklGRlACAQBXRUJQVlA4IEQCAQCwgwSdASrQAtACPp1Em0qlo6IppzSdcTATiU2QnF85JkuHR9/BLkIoSj1JmJJwkSqxHgRdiPRC4kPqWyVtFOZF50Wgii/Lq6/q/6ufm88flPxV4T9Xz/R4Be6f+bznvZ/f194n/j9en9M9EjpUfvX6Uf
+2460-<button type="button" class="lbx"><img src="data:image/webp;base64,UklGRm6kAABXRUJQVlA4IGKkAACQ3gOdASrQAtACPp1EnUslo6+0JdGMqoATiU2uF0RfznP2zHGwgvsgM+328Bf37w17a+S9wpzXulsk/Le7Pqb7E/n9A3kHx/z65/Pd/Mq9x/1PNB/3/YxuTuc6vGy9Q/h/k9+O/d3xb7ZM6U578pv9/V
+
+===== alunos.html =====
+12-<main class="wrap view">
+13-<a class="back" href="index.html">‹ Voltar</a>
+14:<div class="phero ph-t"><h2 id="titulo">Ecossistema</h2><p class="sub">Podcast, biblioteca digital e a Juju, nossa assistente de IA, para praticar no seu dia a dia.</p></div>
+15-<div id="verificando" role="status">
+16-<div class="vf-anel"><img src="img/55323d41.png" alt=""></div>
+17-<h2 id="vf-titulo">Verificando seu acesso</h2>
+18-<p id="vf-texto">Só um instante, estamos preparando a sua área.</p>
+19-<div class="vf-barra" aria-hidden="true"><i></i></div>
+20-<button type="button" id="vf-tentar" class="btn red" hidden>Tentar novamente</button>
+21-</div>
+22-<p id="status" role="status"></p>
+23:<form id="login" hidden>
+24-<a class="logo" href="index.html" aria-label="Start Smart, início"><img src="img/55323d41.png" alt="Start Smart – Linguistic Intelligence Consulting"></a>
+25-<h2>Área do aluno</h2>
+26-<label for="email">E-mail cadastrado</label><input id="email" type="email" inputmode="email" autocapitalize="none" autocorrect="off" enterkeyhint="next" autocomplete="username" required>
+27:<label for="senha">Senha</label><input id="senha" type="password" enterkeyhint="go" autocomplete="current-password" required>
+28:<button class="btn red">Entrar</button>
+29-</form>
+30-<section id="area" hidden>
+31:<div class="so-inicio"><h3>Conteúdo exclusivo do Ecossistema</h3><p class="ltsub">Podcast, biblioteca digital e a Juju, nossa assistente de IA, para continuar praticando.</p><div class="ltgrid"><a class="lcard pod" href="?recurso=podcast"><img src
+32-<p class="cta-row"><a class="btn red" href="https://wa.me/5511988438295?text=Ol%C3%A1%2C%20Start%20Smart!%20Tudo%20bem%3F%0A%0AConheci%20a%20Start%20Smart%20pelo%20site%20e%20tenho%20muito%20interesse%20em%20conhecer%20o%20projeto%20e%20as%20aulas
+33-<div id="conteudo"></div>
+34-</section>
+35-</main>
+36-<footer id="conversa"><div class="wrap"><img src="img/55323d41.png" alt=""><span><b class="n1">Start</b> <b class="n2">Smart</b> – Linguistic Intelligence Consulting</span><a class="btn red" style="margin-left:auto" href="https://wa.me/55119884382
+37-<script type="module" src="./alunos.js"></script>
+38-<script type="module" src="./olho.js"></script>
+39-</body>
+
+===== alunos.js =====
+3-  podcast: 'Podcast exclusivo',
+4-  biblioteca: 'Biblioteca digital',
+5:  juju: 'Juju',
+6-  community: 'Start Community',
+7-};
+8-const solicitado = new URLSearchParams(location.search).get('recurso');
+9-const recurso = Object.hasOwn(nomes, solicitado) ? solicitado : 'ecossistema';
+10-const status = document.querySelector('#status');
+11:const login = document.querySelector('#login');
+12-const area = document.querySelector('#area');
+13-const conteudo = document.querySelector('#conteudo');
+14-const verificando = document.querySelector('#verificando');
+15-const vfTitulo = document.querySelector('#vf-titulo');
+16-const vfTexto = document.querySelector('#vf-texto');
+17-const vfTentar = document.querySelector('#vf-tentar');
+18-let demora;
+19:// Tela de "verificando acesso": só aparece quando o formulário de login não está na tela.
+20-function telaVerificando(mostrarTela, erro = false) {
+21-  clearTimeout(demora);
+22-  verificando.hidden = !mostrarTela;
+23-  verificando.classList.toggle('erro', erro);
+24-  vfTentar.hidden = !erro;
+25-  vfTitulo.textContent = erro ? 'Não deu para verificar' : 'Verificando seu acesso';
+26-  vfTexto.textContent = erro
+27-    ? 'A área de alunos está temporariamente indisponível. Confira sua internet e tente de novo.'
+28-    : 'Só um instante, estamos preparando a sua área.';
+29-  if (mostrarTela && !erro) {
+--
+48-
+49-const caminho = arquivo => `/api/podcasts/${arquivo.split('/').map(encodeURIComponent).join('/')}`;
+50:const enviar = (rota, corpo) => fetch(`/api/${rota}`, {
+51-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+52-});
+53-
+54-const NIVEIS = [['basico', 'Básico'], ['intermediario', 'Intermediário'], ['avancado', 'Avançado']];
+55-const SVG_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg>';
+56-
+57-function el(tag, classe, texto) {
+58-  const e = document.createElement(tag);
+59-  if (classe) e.className = classe;
+60-  if (texto !== undefined) e.textContent = texto;
+--
+195-  area.hidden = true;
+196-  conteudo.replaceChildren();
+197:  status.textContent = login.hidden ? '' : status.textContent;
+198:  if (login.hidden) telaVerificando(true);
+199:  const eu = await fetch('/api/eu');
+200-  if (pedido !== versao) return;
+201-  if (eu.status !== 401 && !eu.ok) throw new Error('indisponível');
+202-  telaVerificando(false);
+203:  login.hidden = eu.ok;
+204-  document.body.classList.toggle('fora', !eu.ok);
+205-  if (!eu.ok) {
+206-    status.textContent = 'Entre com o e-mail e a senha cadastrados pela Start Smart.';
+207-    return;
+208-  }
+209-  area.hidden = false;
+210-  status.textContent = '';
+211-  if (recurso === 'ecossistema') return;
+212-  if (recurso === 'podcast') {
+213-    status.textContent = 'Carregando o catálogo.';
+214:    const resposta = await fetch('/api/podcasts/catalogo.json');
+215-    if (pedido !== versao) return;
+216-    if (!resposta.ok) {
+217-      status.textContent = 'O catálogo ainda está indisponível.';
+218-      return;
+219-    }
+220-    const catalogo = await resposta.json();
+221-    if (pedido === versao) {
+222-      status.textContent = '';
+223-      catalogoPodcasts(catalogo);
+224-    }
+225-    return;
+226-  }
+227:  if (recurso === 'juju') {
+228:    await import('./juju/tutor.js');
+229-    if (pedido !== versao) return;
+230-    conteudo.append(document.createElement('english-tutor'));
+231-  }
+232:  const resposta = await fetch(`/api/recursos/${recurso}`);
+233-  if (pedido !== versao) return;
+234-  if (!resposta.ok) {
+235-    status.textContent = 'Falha ao carregar os recursos.';
+236-    return;
+237-  }
+238-  const dados = await resposta.json();
+239:  status.textContent = dados.length || recurso === 'juju' ? '' : 'O conteúdo desta seção será adicionado em breve.';
+240-  const lista = document.createElement('ul');
+241-  for (const item of dados) {
+242-    const li = document.createElement('li');
+243-    const a = document.createElement('a');
+244-    a.href = item.url;
+245-    a.textContent = item.titulo;
+246-    a.target = '_blank';
+247-    a.rel = 'noopener noreferrer';
+248-    li.append(a);
+249-    lista.append(li);
+--
+264-  if (event.persisted) mostrar().catch(falha);
+265-});
+266:login.addEventListener('submit', async event => {
+267-  event.preventDefault();
+268:  const botao = login.querySelector('button:not(.olho)');
+269-  const senha = document.querySelector('#senha');
+270-  botao.disabled = true;
+271-  try {
+272:    const resposta = await enviar('login', { email: document.querySelector('#email').value.trim(), senha: senha.value });
+273-    if (resposta.ok) await mostrar();
+274-    else status.textContent = (await resposta.json()).erro;
+275-  } catch {
+276-    falha();
+277-  } finally {
+278-    senha.value = '';
+279-    botao.disabled = false;
+280-  }
+281-});
+282-
+
+===== servidor/index.js =====
+48-});
+49-
+50:const hashToken = t => crypto.createHash('sha256').update(t).digest('hex');
+51:const lerToken = req => /(?:^|;\s*)ss_sessao=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
+52:const cookie = { httpOnly: true, sameSite: 'lax', secure: producao, path: '/' };
+53-
+54:async function usuarioDaSessao(req) {
+55:  const token = lerToken(req);
+56:  if (!token) return null;
+57-  const { rows } = await db.query(
+58-    `SELECT u.id, u.nome, u.email, u.papel FROM ss_sessoes s JOIN ss_usuarios u ON u.id = s.usuario_id
+59:     WHERE s.token_hash = $1 AND s.expira > now() AND u.ativo`, [hashToken(token)]);
+60-  return rows[0] ?? null;
+61-}
+62-
+63-// Só é admin quem tem papel 'admin' E o e-mail definido em ADMIN_EMAIL.
+64-const ehAdmin = u => Boolean(u && ADMIN_EMAIL && u.papel === 'admin' && u.email.toLowerCase() === ADMIN_EMAIL);
+65-
+66-const exigir = papel => async (req, res, next) => {
+67:  req.usuario = await usuarioDaSessao(req);
+68:  if (!req.usuario) return res.status(401).json({ erro: 'Faça login.' });
+69-  if (papel === 'admin' ? !ehAdmin(req.usuario) : papel && req.usuario.papel !== papel) {
+70-    return res.status(403).json({ erro: 'Acesso negado.' });
+71-  }
+72-  next();
+73-};
+74-
+75:async function abrirSessao(res, usuarioId, horas) {
+76:  const token = crypto.randomBytes(32).toString('hex');
+77-  await db.query('DELETE FROM ss_sessoes WHERE expira < now()');
+78:  await db.query('INSERT INTO ss_sessoes VALUES ($1, $2, now() + make_interval(hours => $3))', [hashToken(token), usuarioId, horas]);
+79:  res.cookie('ss_sessao', token, { ...cookie, maxAge: horas * 3600000 });
+80-}
+81-
+82-const tentativas = new Map();
+83:app.post('/api/login', async (req, res) => {
+84-  const email = String(req.body?.email ?? '').trim().toLowerCase();
+85-  const senha = String(req.body?.senha ?? '');
+86-  const agora = Date.now();
+87-  const chave = `${req.ip}|${email}`;
+88-  const recentes = (tentativas.get(chave) ?? []).filter(t => t > agora - 900000);
+89-  if (recentes.length >= 8) return res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' });
+90-  tentativas.set(chave, [...recentes, agora]);
+91-
+92-  const { rows } = await db.query('SELECT * FROM ss_usuarios WHERE email = $1 AND ativo', [email]);
+93:  // Contas de admin não entram por aqui: só pelo login do painel (/api/admin/login).
+94-  if (!rows[0] || rows[0].papel !== 'aluno' || senha.length > 200 || !(await conferirSenha(senha, rows[0].senha_hash))) {
+95-    return res.status(401).json({ erro: 'Não foi possível entrar. Confira o e-mail e a senha.' });
+96-  }
+97-  tentativas.delete(chave);
+98:  await abrirSessao(res, rows[0].id, DIAS * 24);
+99-  res.json({ ok: true, papel: rows[0].papel });
+100-});
+101-
+102-app.post('/api/sair', async (req, res) => {
+103:  const token = lerToken(req);
+104:  if (token) await db.query('DELETE FROM ss_sessoes WHERE token_hash = $1', [hashToken(token)]);
+105:  res.clearCookie('ss_sessao', cookie).json({ ok: true });
+106-});
+107-
+108-app.get('/api/eu', exigir(), (req, res) => res.json(req.usuario));
+109-
+110-app.post('/api/senha', exigir(), async (req, res) => {
+111-  const atual = String(req.body?.atual ?? '');
+112-  const nova = String(req.body?.nova ?? '');
+113-  if (nova.length < 8 || nova.length > 200) return res.status(422).json({ erro: 'A nova senha precisa ter de 8 a 200 caracteres.' });
+114-  const { rows } = await db.query('SELECT senha_hash FROM ss_usuarios WHERE id = $1', [req.usuario.id]);
+115-  if (atual.length > 200 || !(await conferirSenha(atual, rows[0].senha_hash))) {
+--
+118-  await db.query('UPDATE ss_usuarios SET senha_hash = $1 WHERE id = $2', [await gerarHash(nova), req.usuario.id]);
+119-  // Encerra as outras sessões deste usuário; a atual continua.
+120:  await db.query('DELETE FROM ss_sessoes WHERE usuario_id = $1 AND token_hash <> $2', [req.usuario.id, hashToken(lerToken(req))]);
+121-  res.json({ ok: true });
+122-});
+123-
+124-app.get('/api/recursos/:secao', exigir(), async (req, res) => {
+125-  const { rows } = await db.query('SELECT titulo, url FROM ss_recursos WHERE secao = $1 ORDER BY titulo', [req.params.secao]);
+126-  res.json(rows);
+127-});
+128-
+129-app.use('/api/podcasts', exigir(), express.static(path.join(raiz, 'Podcasts_privados'), { cacheControl: false }));
+130-
+131:// ---- Login do admin: limite por IP (trocar o e-mail não ajuda), só o ADMIN_EMAIL entra ----
+132-const tentativasAdmin = new Map();
+133-let hashFalso;
+134:app.post('/api/admin/login', async (req, res) => {
+135-  const email = String(req.body?.email ?? '').trim().toLowerCase();
+136-  const senha = String(req.body?.senha ?? '');
+137-  const agora = Date.now();
+138-  const recentes = (tentativasAdmin.get(req.ip) ?? []).filter(t => t > agora - 900000);
+139-  if (recentes.length >= 5) return res.status(429).json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' });
+140-  tentativasAdmin.set(req.ip, [...recentes, agora]);
+141-
+142-  const negar = () => res.status(401).json({ erro: 'Não foi possível entrar. Confira o e-mail e a senha.' });
+143-  const { rows } = ADMIN_EMAIL && email === ADMIN_EMAIL
+144-    ? await db.query(`SELECT * FROM ss_usuarios WHERE email = $1 AND papel = 'admin' AND ativo`, [email])
+--
+150-
+151-  tentativasAdmin.delete(req.ip);
+152:  await abrirSessao(res, rows[0].id, HORAS_ADMIN);
+153-  res.json({ ok: true });
+154-});
+155-
+156:// ---- A página e o script do painel só são entregues ao admin logado; os demais veem a tela de login ----
+157-const pastaAdmin = path.join(raiz, 'Admin');
+158-app.get(['/admin', '/admin.html', '/admin.js'], async (req, res) => {
+159:  const logado = ehAdmin(await usuarioDaSessao(req));
+160-  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'DENY' });
+161-  if (req.path === '/admin.js') return logado ? res.sendFile('admin.js', { root: pastaAdmin }) : res.sendStatus(404);
+162-  res.sendFile(logado ? 'admin.html' : 'entrar.html', { root: pastaAdmin });
+163-});
+164-
+165-// ---- Administração ----
+166-const admin = express.Router();
+167-admin.use(exigir('admin'));
+168-
+169-admin.get('/alunos', async (req, res) => {
+--
+176-    para: email,
+177-    assunto: 'Start Smart - Seu acesso',
+178:    texto: `Olá, ${nome}!\n\nAcesse: ${process.env.URL_LOGIN}\nLogin: ${email}\nSenha: ${senha}\n`,
+179-  });
+180-  res.json({ ok: true, email, senha: enviado ? null : senha, enviado });
+181-}
+182-
+183-admin.post('/alunos', async (req, res) => {
+184-  const nome = String(req.body?.nome ?? '').trim();
+185-  const email = String(req.body?.email ?? '').trim().toLowerCase();
+186-  if (nome.length < 2 || nome.length > 100 || email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+187-    return res.status(422).json({ erro: 'Confira o nome e o e-mail.' });
+188-  }
