@@ -34,6 +34,7 @@ document.querySelector('#titulo').textContent = nomes[recurso];
 document.querySelector(`nav a[href="?recurso=${recurso}"]`)?.setAttribute('aria-current', 'page');
 if (recurso !== 'ecossistema') {
   document.body.classList.add('dentro');
+  if (recurso === 'juju') document.body.classList.add('juju'); // sem o título, e com o chat maior
   document.querySelector('.back').href = './alunos.html';
 }
 

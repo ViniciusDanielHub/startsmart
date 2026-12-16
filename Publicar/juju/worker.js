@@ -76,11 +76,11 @@ async function load(name, discard, memory, prefetch) {
   });
   release?.();
   stop = () => engine.interruptGenerate();
-  return async (messages, onText) => {
+  return async (messages, onText, maxTokens) => {
     const stream = await engine.chat.completions.create({
       messages,
       stream: true,
-      max_tokens: MAX_TOKENS,
+      max_tokens: maxTokens || MAX_TOKENS,
       temperature: 0.2,
       // Só os Qwen têm o modo de "pensar".
       ...(name.startsWith("qwen") && { extra_body: { enable_thinking: false } }),
@@ -103,7 +103,7 @@ addEventListener("message", async ({ data }) => {
       postMessage({ type: "ready" });
     }
     if (data.type === "chat") {
-      await generate(data.messages, (text) => postMessage({ type: "token", text }));
+      await generate(data.messages, (text) => postMessage({ type: "token", text }), data.maxTokens);
       postMessage({ type: "done" });
     }
   } catch (error) {

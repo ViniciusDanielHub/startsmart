@@ -1,0 +1,19 @@
+diff --git a/Publicar/alunos.css b/Publicar/alunos.css
+index 45a26c8..a5be8a7 100644
+--- a/Publicar/alunos.css
++++ b/Publicar/alunos.css
+@@ -1153 +1153,6 @@ html, body { overflow-x: clip; }
+ english-tutor { --tutor-height: clamp(520px, 82dvh, 780px); height: auto; margin-top: 18px; }
++
++/* Página da Juju: sem o bloco de título e com o chat ocupando a tela */
++.juju .phero{display:none}
++.juju .back{margin-bottom:8px}
++.juju english-tutor{--tutor-height:clamp(560px,calc(100dvh - 170px),1200px);margin-top:0}
+diff --git a/Publicar/alunos.js b/Publicar/alunos.js
+index b1f9dcb..60120d2 100644
+--- a/Publicar/alunos.js
++++ b/Publicar/alunos.js
+@@ -36,2 +36,3 @@ if (recurso !== 'ecossistema') {
+   document.body.classList.add('dentro');
++  if (recurso === 'juju') document.body.classList.add('juju'); // sem o título, e com o chat maior
+   document.querySelector('.back').href = './alunos.html';

@@ -1240,12 +1240,14 @@ class EnglishTutor extends HTMLElement {
     this.checking = this.check(this.history.at(-1));
     this.reply = this.bubble("assistant", "");
     this.setBusy(true);
-    let recent = this.history.slice(-HISTORY).map(({ role, content }) => ({ role, content }));
+    let recent = this.history.slice(-(this.fast ? 6 : HISTORY)).map(({ role, content }) => ({ role, content }));
     if (recent[0].role !== "user") recent = recent.slice(1);
     const lang = LANGS[this.choice.lang];
     const system = SYSTEM.replaceAll("{lang}", lang.english).replace("{level}", this.choice.level);
-    const turns = recent.map((m) => ({ ...m, content: clean(m.content) }));
-    this.pending = this.step >= LIGHT
+    // No modo voz a IA só conversa (o corretor cuida dos erros): tira as linhas de correção do histórico.
+    const talkOnly = (text) => text.split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join("\n").trim();
+    const turns = recent.map((m) => ({ ...m, content: this.fast && m.role === "assistant" ? talkOnly(clean(m.content)) || clean(m.content) : clean(m.content) }));
+    this.pending = this.step >= LIGHT || this.fast // modo voz: pedido curto, sem exemplos, para responder mais rápido
       ? [{ role: "system", content: this.chatPrompt(lang) }, ...turns]
       : [{ role: "system", content: system }, ...lang.examples, ...turns];
     // Frase em português: em vez de conversar, a IA só traduz.
@@ -1261,10 +1263,10 @@ class EnglishTutor extends HTMLElement {
     const turn = (this.turn = (this.turn || 0) + 1);
     const pending = this.pending;
     this.watch(REPLY_TIMEOUT);
-    await this.checking;
+    if (!this.fast) await this.checking; // no modo voz, a conferência roda junto com a IA (e é esperada no fim)
     // Se a resposta foi cancelada ou o professor reiniciou enquanto conferia, não envia.
     if (turn !== this.turn || pending !== this.pending || !this.loaded) return;
-    this.worker.postMessage({ type: "chat", messages: pending });
+    this.worker.postMessage({ type: "chat", messages: pending, maxTokens: this.fast ? 100 : undefined });
   }
 
   startGrammar() {
@@ -1316,7 +1318,7 @@ class EnglishTutor extends HTMLElement {
     }).finally(() => this.waiting.delete(id));
   }
 
-  receive({ type, text, percent }) {
+  async receive({ type, text, percent }) {
     if (type === "progress") {
       this.watch(LOAD_TIMEOUT);
       // texto mais acolhedor durante o download, mantendo o percentual real
@@ -1350,11 +1352,17 @@ class EnglishTutor extends HTMLElement {
       this.tokens += 1;
       this.raw += text;
       this.answer = clean(this.raw);
+      if (this.fast) this.dispatchEvent(new Event("tutor-token")); // o modo voz já prepara o áudio das frases prontas
       if (!this.answer.trim() || this.translating || this.scripted()) return;
       const asked = this.history.at(-1);
       this.frame ||= requestAnimationFrame(() => this.render(asked.label ? "" : asked.content, true)); // no máximo uma atualização por quadro
     }
     if (type === "done") {
+      if (this.fast) { // a conferência da frase do aluno precisa estar pronta antes de montar a resposta
+        const pending = this.pending;
+        await this.checking;
+        if (this.pending !== pending) return;
+      }
       clearTimeout(this.timer);
       cancelAnimationFrame(this.frame);
       this.frame = 0;

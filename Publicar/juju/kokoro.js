@@ -4,12 +4,16 @@ const LIMIT = 12000; // espera máxima pela geração de um trecho
 
 let worker = null, ready = false, broken = false, context = null, source = null;
 let nextId = 0, current = null; // só existe uma fala por vez
+const made = new Map(); // texto -> { id, ready } : áudios já pedidos (inclusive a próxima frase, adiantada)
+const waiting = new Map(); // id -> função que recebe o áudio pronto
 
 function fail() {
   broken = true;
   ready = false;
   worker?.terminate();
   worker = null;
+  made.clear();
+  waiting.clear();
   current?.done(false);
 }
 
@@ -30,12 +34,12 @@ export function prepareKokoro() {
   worker.onmessage = ({ data }) => {
     if (data.type === "ready") ready = true;
     else if (data.type === "error") fail();
-    else if (current?.id === data.id) play(data);
+    else waiting.get(data.id)?.(data);
   };
 }
 
-function play({ samples, rate }) {
-  const job = current;
+function play(job, { samples, rate }) {
+  if (current !== job) return; // foi interrompido enquanto gerava
   clearTimeout(job.timer);
   if (context.state !== "running") return job.done(false); // áudio bloqueado
   const buffer = context.createBuffer(1, samples.length, rate);
@@ -47,13 +51,31 @@ function play({ samples, rate }) {
   source.start();
 }
 
+// Pede o áudio de um trecho ao worker (uma só vez por texto).
+function request(text) {
+  let item = made.get(text);
+  if (!item) {
+    const id = ++nextId;
+    item = { id, ready: new Promise((resolve) => waiting.set(id, resolve)) };
+    made.set(text, item);
+    // Guarda poucos áudios: o mais antigo sai quando passa do limite.
+    if (made.size > 8) {
+      const [oldText, old] = made.entries().next().value;
+      made.delete(oldText);
+      waiting.delete(old.id);
+    }
+    worker.postMessage({ id, text });
+  }
+  return item;
+}
+
 // true = falou (ou foi interrompido); false = use a voz do navegador.
-export function speakKokoro(text) {
-  stopKokoro();
+// "next" é a frase seguinte: começa a gerar agora, enquanto esta toca, para não haver pausa entre as duas.
+export function speakKokoro(text, next) {
+  halt(); // para a fala atual, mas guarda o que já foi adiantado
   if (!ready) return null;
   return new Promise((resolve) => {
     const job = current = {
-      id: ++nextId,
       done(ok) {
         if (current !== job) return;
         clearTimeout(job.timer);
@@ -63,12 +85,28 @@ export function speakKokoro(text) {
     };
     // Aparelho lento demais: desiste do Kokoro nesta visita.
     job.timer = setTimeout(fail, LIMIT);
-    worker.postMessage({ id: job.id, text });
+    const item = request(text);
+    item.ready.then((data) => {
+      made.delete(text);
+      waiting.delete(item.id);
+      play(job, data);
+    });
+    if (next) request(next);
   });
 }
 
-export function stopKokoro() {
+// Para o que está tocando, sem descartar os áudios já pedidos.
+function halt() {
   const job = current;
   if (source) { source.onended = null; source.stop(); source = null; }
   job?.done(true);
+}
+
+// Começa a gerar o áudio de uma frase que ainda vai ser falada (se o Kokoro já estiver pronto).
+export function warmKokoro(text) {
+  if (ready && worker && text) request(text);
+}
+
+export function stopKokoro() {
+  halt(); // os áudios já pedidos ficam guardados: a próxima fala pode aproveitá-los
 }

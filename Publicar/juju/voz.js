@@ -1,8 +1,8 @@
 // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
 import { bestVoice } from "./voz-escolha.js";
-import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
+import { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
 
-const SILENCE = 1400; // pausa que encerra a fala, depois que o navegador fecha a frase
+const SILENCE = 1000; // pausa que encerra a fala, depois que o navegador fecha a frase
 const HESITATION = 2000; // frase ainda aberta: dá mais tempo para o aluno pensar
 
 // No Android, cada resultado pode repetir o anterior ("I", "I am", "I am fine").
@@ -144,6 +144,7 @@ export function setupVoice(tutor, Recognition, langs) {
       caption.textContent = `Você: ${text}`;
       tutor.lastResult = null;
       waiting = true;
+      warmed = 0;
       tutor.send(text);
     };
     send = finish;
@@ -198,7 +199,7 @@ export function setupVoice(tutor, Recognition, langs) {
       const part = parts.shift();
       // Pequena espera para o microfone não captar o fim da própria fala.
       if (!part) return void (timer = setTimeout(listen, 400));
-      const neural = lang.startsWith("en") ? speakKokoro(part) : null;
+      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0]) : null;
       if (!neural) return browser(part);
       neural.then((ok) => {
         if (mine !== turn) return;
@@ -226,6 +227,18 @@ export function setupVoice(tutor, Recognition, langs) {
     timer = setTimeout(next, 100);
   }
 
+  // Enquanto a IA ainda escreve, já gera o áudio das frases completas: quando ela terminar, a fala sai na hora.
+  let warmed = 0;
+  tutor.addEventListener("tutor-token", () => {
+    if (!active || state !== "thinking" || tutor.choice.lang !== "en") return;
+    const text = (tutor.answer || "").split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join(" ");
+    const parts = splitSpeech(text);
+    if (parts.length <= warmed) return;
+    // A última parte pode estar incompleta: só as anteriores são seguras.
+    parts.slice(warmed, -1).forEach((part) => warmKokoro(part));
+    warmed = Math.max(warmed, parts.length - 1);
+  });
+
   // O tutor terminou de responder.
   tutor.addEventListener("tutor-idle", () => {
     const expected = waiting;
@@ -250,6 +263,7 @@ export function setupVoice(tutor, Recognition, langs) {
   function open() {
     if (active) return;
     active = true;
+    tutor.fast = true; // a IA começa a pensar sem esperar a conferência gramatical
     if (tutor.choice.lang === "en") prepareKokoro();
     tutor.mic?.abort();
     awake();
@@ -266,6 +280,7 @@ export function setupVoice(tutor, Recognition, langs) {
   function close() {
     if (!active) return;
     active = false;
+    tutor.fast = false;
     waiting = false;
     halt();
     lock?.release().catch(() => { });

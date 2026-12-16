@@ -1,0 +1,222 @@
+diff --git a/Publicar/alunos.html b/Publicar/alunos.html
+index cffe637..60e1f8f 100644
+--- a/Publicar/alunos.html
++++ b/Publicar/alunos.html
+@@ -38,2 +38,3 @@
+ <script type="module" src="./olho.js"></script>
++<script type="module" src="./juju/preload.js"></script>
+ </body>
+diff --git a/Publicar/index.html b/Publicar/index.html
+index 94b584b..e15c6c3 100644
+--- a/Publicar/index.html
++++ b/Publicar/index.html
+@@ -313,3 +313,3 @@
+ #ss-personal-film button{background:#273349;color:white;border:1px solid #8994a4;border-radius:8px;padding:7px 11px;cursor:pointer}
+-</style></head><body>
++</style><script type="module" src="./juju/preload.js"></script></head><body>
+ <dialog id="ss-personal-film" aria-labelledby="ss-personal-film-title">
+diff --git a/Publicar/juju/modelo.js b/Publicar/juju/modelo.js
+new file mode 100644
+index 0000000..50cc49e
+--- /dev/null
++++ b/Publicar/juju/modelo.js
+@@ -0,0 +1,10 @@
++// Fonte única da lista de modelos e da escolha inicial.
++// Usada pela Juju (tutor.js) e pela pré-carga em segundo plano (preload.js): os dois precisam
++// concordar, senão o que foi baixado antes não serve para a conversa.
++
++// Do melhor ao mais leve; o último é uma reserva de outra família. Os nomes não aparecem para o aluno.
++export const MODELS = ["qwen3.5-4b", "qwen3.5-2b", "qwen3.5-0.8b", "llama-3.2-1b"];
++export const LIGHT = 2; // posição do mais leve
++
++// Celular: o modelo maior costuma fechar a aba. Computador: o 2B carrega bem mais rápido que o 4B.
++export const indicePadrao = () => (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? LIGHT : 1);
+diff --git a/Publicar/juju/preload.js b/Publicar/juju/preload.js
+new file mode 100644
+index 0000000..96218f0
+--- /dev/null
++++ b/Publicar/juju/preload.js
+@@ -0,0 +1,95 @@
++// Pré-carrega a Juju por debaixo dos panos enquanto a pessoa navega no site.
++// Quando ela abrir a página da Juju, o modelo de IA e a voz já estão guardados no navegador
++// e só falta "acordar" tudo, em vez de baixar mais de 1 GB na frente do aluno.
++//
++// Para usar: <script type="module" src="./juju/preload.js"></script> em qualquer página do site.
++// Nada aparece na tela, e qualquer falha é silenciosa (a Juju baixa sozinha, como antes).
++import { MODELS, indicePadrao } from "./modelo.js";
++
++// true: só pré-carrega para quem já está logado como aluno (visitantes não gastam internet à toa).
++const SO_ALUNOS_LOGADOS = false;
++const ESPERA = 4000;               // ms depois da página terminar de carregar
++const SEM_SINAL = 5 * 60_000;      // sem nenhum sinal do download: desiste desta visita
++const PAUSA_APOS_FALHA = 24 * 3600_000;
++
++const lembrar = (k) => { try { return localStorage.getItem(`juju-precarga-${k}`); } catch { return null; } };
++const guardar = (k, v) => { try { localStorage.setItem(`juju-precarga-${k}`, v); } catch { } };
++const temCache = async (prefixo) => { try { return (await caches.keys()).some((n) => n.startsWith(prefixo)); } catch { return false; } };
++
++// O worker vem de um "blob" quando os arquivos estão em outro domínio.
++function iniciarWorker(arquivo) {
++  const url = new URL(arquivo, import.meta.url).href;
++  const origem = new URL(url).origin === location.origin
++    ? url
++    : URL.createObjectURL(new Blob([`import ${JSON.stringify(url)};`], { type: "text/javascript" }));
++  return new Worker(origem, { type: "module" });
++}
++
++// Roda um worker até ele avisar que terminou (true) ou falhar/ficar mudo (false). Sempre o encerra no fim.
++function rodar(arquivo, mensagem, sucesso) {
++  return new Promise((resolve) => {
++    let worker, timer;
++    const fim = (ok) => { clearTimeout(timer); worker?.terminate(); resolve(ok); };
++    const vigiar = () => { clearTimeout(timer); timer = setTimeout(() => fim(false), SEM_SINAL); };
++    try { worker = iniciarWorker(arquivo); } catch { return resolve(false); }
++    worker.onerror = (e) => { e.preventDefault(); fim(false); };
++    worker.onmessage = ({ data }) => {
++      vigiar();
++      if (data.type === sucesso) fim(true);
++      else if (data.type === "error") fim(false);
++    };
++    vigiar();
++    if (mensagem) worker.postMessage(mensagem);
++  });
++}
++
++// Deixa o código da Juju no cache do navegador (sem executar nada).
++function aquecerCodigo() {
++  const link = document.createElement("link");
++  link.rel = "modulepreload";
++  link.href = new URL("./tutor.js", import.meta.url).href;
++  document.head.append(link);
++}
++
++async function etapas() {
++  aquecerCodigo();
++
++  // 1) Modelo de IA: baixa tudo para o cache do navegador e para antes de carregar na placa de vídeo.
++  const modelo = MODELS[indicePadrao()]; // o mesmo que a Juju vai escolher
++  if (!(lembrar("modelo") === modelo && await temCache("webllm"))) {
++    if (!await rodar("./worker.js", { type: "prefetch", model: modelo }, "cached")) return guardar("falha", Date.now());
++    guardar("modelo", modelo);
++  }
++
++  // 2) Voz (Kokoro): só depois do modelo, para uma coisa não disputar a internet com a outra.
++  if (!(lembrar("voz") === "1" && await temCache("transformers"))) {
++    if (await rodar("./kokoro-worker.js", null, "ready")) guardar("voz", "1");
++  }
++}
++
++// Só uma aba por vez baixa; as outras não repetem o trabalho.
++const comTrava = (fn) => navigator.locks
++  ? navigator.locks.request("juju-precarga", { ifAvailable: true }, (trava) => trava && fn())
++  : fn();
++
++async function precarregar() {
++  // Sem WebGPU a Juju não roda, então não adianta baixar nada.
++  if (!window.isSecureContext || !navigator.gpu || !globalThis.Worker) return;
++  // Respeita economia de dados, internet lenta e dados móveis (quando o navegador informa).
++  const rede = navigator.connection;
++  if (rede?.saveData || rede?.type === "cellular" || /^(slow-2g|2g|3g)$/.test(rede?.effectiveType ?? "")) return;
++  // Na página da própria Juju, quem carrega é ela.
++  if (new URLSearchParams(location.search).get("recurso") === "juju") return;
++  // Falhou há pouco (sem espaço, sem internet...): não insiste.
++  if (Date.now() - Number(lembrar("falha") ?? 0) < PAUSA_APOS_FALHA) return;
++  if (SO_ALUNOS_LOGADOS && !(await fetch("/api/eu").then((r) => r.ok, () => false))) return;
++  await comTrava(etapas);
++}
++
++// Espera a página terminar de carregar (o index.html é pesado) e o navegador ficar ocioso.
++const aposCarregar = () => new Promise((ok) => {
++  const seguir = () => setTimeout(ok, ESPERA);
++  if (document.readyState === "complete") seguir();
++  else addEventListener("load", seguir, { once: true });
++});
++aposCarregar().then(() => (window.requestIdleCallback ?? setTimeout)(() => precarregar().catch(() => { }), { timeout: 10_000 }));
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index 4469392..5ecdcfa 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -7,2 +7,3 @@ import { bestVoice } from "./voz-escolha.js";
+ import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
++import { MODELS, LIGHT, indicePadrao } from "./modelo.js";
+ 
+@@ -36,5 +37,3 @@ const HISTORY = 8;
+ 
+-// Do melhor ao mais leve; o último é uma reserva de outra família. Os nomes não aparecem para o aluno.
+-const MODELS = ["qwen3.5-4b", "qwen3.5-2b", "qwen3.5-0.8b", "llama-3.2-1b"];
+-const LIGHT = 2; // posição do mais leve
++// A lista de modelos e a escolha inicial ficam em modelo.js (a pré-carga usa a mesma).
+ const MAX_DOWNLOAD = 15 * 60; // segundos: acima disso, troca por um modelo menor
+@@ -480,5 +479,4 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+ async function choose() {
+-  // Em celular, o modelo maior costuma fechar a aba, e a página não consegue se recuperar.
+-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return LIGHT;
+-  return 1; // usa o 2B: carrega bem mais rápido que o 4B
++  // Celular: modelo leve (o maior costuma fechar a aba). Computador: o 2B, que carrega bem mais rápido que o 4B.
++  return indicePadrao();
+   const cached = MODELS.indexOf(recall("cached"));
+@@ -738,3 +736,3 @@ class EnglishTutor extends HTMLElement {
+       this.$(".start").disabled = true;
+-    }
++    } else this.warm();
+   }
+@@ -820,2 +818,4 @@ class EnglishTutor extends HTMLElement {
+     if (this.choice.lang === "en") this.startGrammar(); // o Harper só confere inglês
++    // Já está carregando em segundo plano: só acompanha, sem recomeçar. Ao ficar pronta, abre o chat.
++    if (this.warming) { this.warming = false; return; }
+     this.$("progress").removeAttribute("value");
+@@ -826,2 +826,12 @@ class EnglishTutor extends HTMLElement {
+ 
++  // Começa a carregar o modelo assim que a página da Juju abre, enquanto o aluno escolhe idioma e nível.
++  // Se der qualquer problema, fica quieta: o botão de começar faz o carregamento normal.
++  warm() {
++    if (this.loaded || this.worker) return;
++    this.warming = true;
++    navigator.storage?.persist?.();
++    if (this.choice.lang === "en") this.startGrammar();
++    this.pick().then((ok) => { if (ok) this.spawn(); });
++  }
++
+   // Monta a fila: o escolhido, os mais leves e, por último, os melhores.
+@@ -913,2 +923,3 @@ class EnglishTutor extends HTMLElement {
+   giveUp(error) {
++    if (this.warming) { this.warming = false; this.run = (this.run || 0) + 1; return; } // aquecimento falhou: sem aviso, o botão tenta de novo
+     if (this.pending) this.abort(explain(error));
+@@ -931,2 +942,3 @@ class EnglishTutor extends HTMLElement {
+   fail(message) {
++    this.warming = false;
+     this.run = (this.run || 0) + 1;
+@@ -1329,2 +1341,3 @@ class EnglishTutor extends HTMLElement {
+       if (!this.memory) remember("cached", MODELS[this.step]);
++      if (this.warming) { this.warming = false; return; } // pronta antes do aluno começar: ele abre o chat na hora
+       if (this.pending) { this.wait(); return this.ask(); }
+diff --git a/Publicar/juju/worker.js b/Publicar/juju/worker.js
+index a665a65..d595f94 100644
+--- a/Publicar/juju/worker.js
++++ b/Publicar/juju/worker.js
+@@ -49,3 +49,4 @@ function cacheInMemory() {
+ 
+-async function load(name, discard, memory) {
++// prefetch: só baixa para o cache do navegador e para antes de carregar na placa de vídeo.
++async function load(name, discard, memory, prefetch) {
+   const { CreateMLCEngine, deleteModelAllInfoInCache } = await import(WEBLLM);
+@@ -60,2 +61,3 @@ async function load(name, discard, memory) {
+   let shown = 0;
++  let signaled = false;
+   const engine = await CreateMLCEngine(modelId, {
+@@ -64,2 +66,7 @@ async function load(name, discard, memory) {
+       if (p.text.startsWith("Fetching")) downloaded = true;
++      // Tudo já está no cache (baixado agora ou antes): quem pediu só o download pode encerrar o worker.
++      if (prefetch && loading) {
++        if (!signaled) { signaled = true; postMessage({ type: "cached" }); }
++        return;
++      }
+       const percent = loading ? (downloaded ? 90 + p.progress * 10 : p.progress * 100) : p.progress * 90;
+@@ -87,2 +94,7 @@ addEventListener("message", async ({ data }) => {
+     if (data.type === "stop") return stop();
++    if (data.type === "prefetch") {
++      if (!MODELS[data.model]) throw new Error(`Modelo desconhecido: ${data.model}`);
++      await load(data.model, undefined, false, true);
++      postMessage({ type: "cached" });
++    }
+     if (data.type === "load") {

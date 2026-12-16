@@ -1,0 +1,141 @@
+diff --git a/Publicar/juju/kokoro-worker.js b/Publicar/juju/kokoro-worker.js
+index b6fe31b..f8e2231 100644
+--- a/Publicar/juju/kokoro-worker.js
++++ b/Publicar/juju/kokoro-worker.js
+@@ -6,10 +6,14 @@ loading.then(() => postMessage({ type: "ready" }), () => postMessage({ type: "er
+ 
+-onmessage = async ({ data: { id, text } }) => {
+-  try {
+-    const tts = await loading;
+-    const { audio, sampling_rate: rate } = await tts.generate(text, { voice: "af_heart", speed: 0.95 });
+-    postMessage({ id, samples: audio, rate }, [audio.buffer]);
+-  } catch {
+-    postMessage({ type: "error" });
+-  }
++// Um pedido por vez: a página já manda a próxima frase enquanto a atual toca.
++let queue = Promise.resolve();
++onmessage = ({ data }) => {
++  queue = queue.then(async () => {
++    try {
++      const tts = await loading;
++      const { audio, sampling_rate: rate } = await tts.generate(data.text, { voice: "af_heart", speed: 0.95 });
++      postMessage({ id: data.id, samples: audio, rate }, [audio.buffer]);
++    } catch {
++      postMessage({ type: "error" });
++    }
++  });
+ };
+diff --git a/Publicar/juju/kokoro.js b/Publicar/juju/kokoro.js
+index 24ea8a1..4d72489 100644
+--- a/Publicar/juju/kokoro.js
++++ b/Publicar/juju/kokoro.js
+@@ -6,2 +6,4 @@ let worker = null, ready = false, broken = false, context = null, source = null;
+ let nextId = 0, current = null; // só existe uma fala por vez
++const made = new Map(); // texto -> { id, ready } : áudios já pedidos (inclusive a próxima frase, adiantada)
++const waiting = new Map(); // id -> função que recebe o áudio pronto
+ 
+@@ -12,2 +14,4 @@ function fail() {
+   worker = null;
++  made.clear();
++  waiting.clear();
+   current?.done(false);
+@@ -32,3 +36,3 @@ export function prepareKokoro() {
+     else if (data.type === "error") fail();
+-    else if (current?.id === data.id) play(data);
++    else waiting.get(data.id)?.(data);
+   };
+@@ -36,4 +40,4 @@ export function prepareKokoro() {
+ 
+-function play({ samples, rate }) {
+-  const job = current;
++function play(job, { samples, rate }) {
++  if (current !== job) return; // foi interrompido enquanto gerava
+   clearTimeout(job.timer);
+@@ -49,5 +53,18 @@ function play({ samples, rate }) {
+ 
++// Pede o áudio de um trecho ao worker (uma só vez por texto).
++function request(text) {
++  let item = made.get(text);
++  if (!item) {
++    const id = ++nextId;
++    item = { id, ready: new Promise((resolve) => waiting.set(id, resolve)) };
++    made.set(text, item);
++    worker.postMessage({ id, text });
++  }
++  return item;
++}
++
+ // true = falou (ou foi interrompido); false = use a voz do navegador.
+-export function speakKokoro(text) {
+-  stopKokoro();
++// "next" é a frase seguinte: começa a gerar agora, enquanto esta toca, para não haver pausa entre as duas.
++export function speakKokoro(text, next) {
++  halt(); // para a fala atual, mas guarda o que já foi adiantado
+   if (!ready) return null;
+@@ -55,3 +72,2 @@ export function speakKokoro(text) {
+     const job = current = {
+-      id: ++nextId,
+       done(ok) {
+@@ -65,3 +81,9 @@ export function speakKokoro(text) {
+     job.timer = setTimeout(fail, LIMIT);
+-    worker.postMessage({ id: job.id, text });
++    const item = request(text);
++    item.ready.then((data) => {
++      made.delete(text);
++      waiting.delete(item.id);
++      play(job, data);
++    });
++    if (next) request(next);
+   });
+@@ -69,3 +91,4 @@ export function speakKokoro(text) {
+ 
+-export function stopKokoro() {
++// Para o que está tocando, sem descartar os áudios já pedidos.
++function halt() {
+   const job = current;
+@@ -74 +97,7 @@ export function stopKokoro() {
+ }
++
++export function stopKokoro() {
++  halt();
++  made.clear();
++  waiting.clear();
++}
+diff --git a/Publicar/juju/kokoro.test.mjs b/Publicar/juju/kokoro.test.mjs
+new file mode 100644
+index 0000000..ed6da5f
+--- /dev/null
++++ b/Publicar/juju/kokoro.test.mjs
+@@ -0,0 +1,23 @@
++import assert from "node:assert";
++import { test } from "node:test";
++const posted = [];
++let workerObj;
++globalThis.Worker = class { constructor(){ workerObj=this; } postMessage(m){ posted.push(m); } terminate(){} };
++globalThis.AudioContext = class { state="running"; resume(){return Promise.resolve();} createBuffer(){return {copyToChannel(){}};} createBufferSource(){const s={connect(){},start(){setTimeout(()=>s.onended?.(),5);},stop(){}};return s;} destination={}; };
++globalThis.location = { origin: "http://x" };
++const { prepareKokoro, speakKokoro, stopKokoro } = await import("./kokoro.js");
++test("Kokoro gera a próxima frase enquanto a atual toca", async () => {
++  prepareKokoro();
++  workerObj.onmessage({ data: { type: "ready" } });
++  const reply = (id) => workerObj.onmessage({ data: { id, samples: new Float32Array(2), rate: 24000 } });
++  const p1 = speakKokoro("A.", "B.");
++  assert.deepEqual(posted.map(m=>m.text), ["A.","B."], "pede A e já adianta B");
++  reply(1); assert.equal(await p1, true);
++  reply(2);                                   // B chega pronta enquanto A tocava
++  const p2 = speakKokoro("B.", "C.");
++  assert.deepEqual(posted.map(m=>m.text), ["A.","B.","C."], "B não é pedida de novo; C é adiantada");
++  assert.equal(await p2, true, "B toca sem esperar nova geração");
++  stopKokoro();
++
++
++});
+diff --git a/Publicar/juju/voz.js b/Publicar/juju/voz.js
+index 885d921..d37bbd3 100644
+--- a/Publicar/juju/voz.js
++++ b/Publicar/juju/voz.js
+@@ -200,3 +200,3 @@ export function setupVoice(tutor, Recognition, langs) {
+       if (!part) return void (timer = setTimeout(listen, 400));
+-      const neural = lang.startsWith("en") ? speakKokoro(part) : null;
++      const neural = lang.startsWith("en") ? speakKokoro(part, parts[0]) : null;
+       if (!neural) return browser(part);

@@ -1,0 +1,124 @@
+diff --git a/Publicar/juju/kokoro.js b/Publicar/juju/kokoro.js
+index 4d72489..0ffe69c 100644
+--- a/Publicar/juju/kokoro.js
++++ b/Publicar/juju/kokoro.js
+@@ -60,2 +60,8 @@ function request(text) {
+     made.set(text, item);
++    // Guarda poucos áudios: o mais antigo sai quando passa do limite.
++    if (made.size > 8) {
++      const [oldText, old] = made.entries().next().value;
++      made.delete(oldText);
++      waiting.delete(old.id);
++    }
+     worker.postMessage({ id, text });
+@@ -98,6 +104,9 @@ function halt() {
+ 
++// Começa a gerar o áudio de uma frase que ainda vai ser falada (se o Kokoro já estiver pronto).
++export function warmKokoro(text) {
++  if (ready && worker && text) request(text);
++}
++
+ export function stopKokoro() {
+-  halt();
+-  made.clear();
+-  waiting.clear();
++  halt(); // os áudios já pedidos ficam guardados: a próxima fala pode aproveitá-los
+ }
+diff --git a/Publicar/juju/kokoro.test.mjs b/Publicar/juju/kokoro.test.mjs
+index ed6da5f..e30316e 100644
+--- a/Publicar/juju/kokoro.test.mjs
++++ b/Publicar/juju/kokoro.test.mjs
+@@ -7,3 +7,3 @@ globalThis.AudioContext = class { state="running"; resume(){return Promise.resol
+ globalThis.location = { origin: "http://x" };
+-const { prepareKokoro, speakKokoro, stopKokoro } = await import("./kokoro.js");
++const { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } = await import("./kokoro.js");
+ test("Kokoro gera a próxima frase enquanto a atual toca", async () => {
+@@ -23 +23,14 @@ test("Kokoro gera a próxima frase enquanto a atual toca", async () => {
+ });
++
++test("Kokoro aproveita o áudio já gerado de uma frase e não o descarta ao parar", async () => {
++  const before = posted.length;
++  warmKokoro("Hello there.");
++  assert.equal(posted.length, before + 1, "pede o áudio adiantado");
++  stopKokoro();
++  const id = posted.at(-1).id;
++  workerObj.onmessage({ data: { id, samples: new Float32Array(2), rate: 24000 } });
++  const ok = await speakKokoro("Hello there.");
++  assert.equal(ok, true);
++  assert.equal(posted.length, before + 1, "toca sem pedir de novo");
++  stopKokoro();
++});
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index 7958dda..ac58c93 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -1242,3 +1242,3 @@ class EnglishTutor extends HTMLElement {
+     this.setBusy(true);
+-    let recent = this.history.slice(-HISTORY).map(({ role, content }) => ({ role, content }));
++    let recent = this.history.slice(-(this.fast ? 6 : HISTORY)).map(({ role, content }) => ({ role, content }));
+     if (recent[0].role !== "user") recent = recent.slice(1);
+@@ -1246,4 +1246,6 @@ class EnglishTutor extends HTMLElement {
+     const system = SYSTEM.replaceAll("{lang}", lang.english).replace("{level}", this.choice.level);
+-    const turns = recent.map((m) => ({ ...m, content: clean(m.content) }));
+-    this.pending = this.step >= LIGHT
++    // No modo voz a IA só conversa (o corretor cuida dos erros): tira as linhas de correção do histórico.
++    const talkOnly = (text) => text.split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join("\n").trim();
++    const turns = recent.map((m) => ({ ...m, content: this.fast && m.role === "assistant" ? talkOnly(clean(m.content)) || clean(m.content) : clean(m.content) }));
++    this.pending = this.step >= LIGHT || this.fast // modo voz: pedido curto, sem exemplos, para responder mais rápido
+       ? [{ role: "system", content: this.chatPrompt(lang) }, ...turns]
+@@ -1266,3 +1268,3 @@ class EnglishTutor extends HTMLElement {
+     if (turn !== this.turn || pending !== this.pending || !this.loaded) return;
+-    this.worker.postMessage({ type: "chat", messages: pending });
++    this.worker.postMessage({ type: "chat", messages: pending, maxTokens: this.fast ? 100 : undefined });
+   }
+@@ -1352,2 +1354,3 @@ class EnglishTutor extends HTMLElement {
+       this.answer = clean(this.raw);
++      if (this.fast) this.dispatchEvent(new Event("tutor-token")); // o modo voz já prepara o áudio das frases prontas
+       if (!this.answer.trim() || this.translating || this.scripted()) return;
+diff --git a/Publicar/juju/voz.js b/Publicar/juju/voz.js
+index e2efd59..f050fb0 100644
+--- a/Publicar/juju/voz.js
++++ b/Publicar/juju/voz.js
+@@ -2,3 +2,3 @@
+ import { bestVoice } from "./voz-escolha.js";
+-import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
++import { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
+ 
+@@ -146,2 +146,3 @@ export function setupVoice(tutor, Recognition, langs) {
+       waiting = true;
++      warmed = 0;
+       tutor.send(text);
+@@ -228,2 +229,14 @@ export function setupVoice(tutor, Recognition, langs) {
+ 
++  // Enquanto a IA ainda escreve, já gera o áudio das frases completas: quando ela terminar, a fala sai na hora.
++  let warmed = 0;
++  tutor.addEventListener("tutor-token", () => {
++    if (!active || state !== "thinking" || tutor.choice.lang !== "en") return;
++    const text = (tutor.answer || "").split("\n").filter((l) => !/^\s*(✅|💡|🌐)/u.test(l)).join(" ");
++    const parts = splitSpeech(text);
++    if (parts.length <= warmed) return;
++    // A última parte pode estar incompleta: só as anteriores são seguras.
++    parts.slice(warmed, -1).forEach((part) => warmKokoro(part));
++    warmed = Math.max(warmed, parts.length - 1);
++  });
++
+   // O tutor terminou de responder.
+diff --git a/Publicar/juju/worker.js b/Publicar/juju/worker.js
+index d595f94..15492e2 100644
+--- a/Publicar/juju/worker.js
++++ b/Publicar/juju/worker.js
+@@ -78,3 +78,3 @@ async function load(name, discard, memory, prefetch) {
+   stop = () => engine.interruptGenerate();
+-  return async (messages, onText) => {
++  return async (messages, onText, maxTokens) => {
+     const stream = await engine.chat.completions.create({
+@@ -82,3 +82,3 @@ async function load(name, discard, memory, prefetch) {
+       stream: true,
+-      max_tokens: MAX_TOKENS,
++      max_tokens: maxTokens || MAX_TOKENS,
+       temperature: 0.2,
+@@ -105,3 +105,3 @@ addEventListener("message", async ({ data }) => {
+     if (data.type === "chat") {
+-      await generate(data.messages, (text) => postMessage({ type: "token", text }));
++      await generate(data.messages, (text) => postMessage({ type: "token", text }), data.maxTokens);
+       postMessage({ type: "done" });
