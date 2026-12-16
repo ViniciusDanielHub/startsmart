@@ -224,6 +224,11 @@ async function mostrar() {
     }
     return;
   }
+  if (recurso === 'juju') {
+    await import('./juju/tutor.js');
+    if (pedido !== versao) return;
+    conteudo.append(document.createElement('english-tutor'));
+  }
   const resposta = await fetch(`/api/recursos/${recurso}`);
   if (pedido !== versao) return;
   if (!resposta.ok) {
@@ -231,7 +236,7 @@ async function mostrar() {
     return;
   }
   const dados = await resposta.json();
-  status.textContent = dados.length ? '' : 'O conteúdo desta seção será adicionado em breve.';
+  status.textContent = dados.length || recurso === 'juju' ? '' : 'O conteúdo desta seção será adicionado em breve.';
   const lista = document.createElement('ul');
   for (const item of dados) {
     const li = document.createElement('li');
