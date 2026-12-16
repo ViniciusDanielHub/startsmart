@@ -1,0 +1,11 @@
+# Servidor LanguageTool do Start Smart. Ligar: docker compose up -d
+services:
+  languagetool:
+    image: erikvl87/languagetool
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8010:8010" # só este computador acessa; o site fala com ele
+    environment:
+      - Java_Xms=512m
+      - Java_Xmx=1g
+      - langtool_pipelinePrewarming=true

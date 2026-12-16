@@ -5,6 +5,7 @@ import express from 'express';
 import { db, bancoLocal, prepararBanco, gerarHash, conferirSenha, novaSenha } from './banco.js';
 import { enviarEmail } from './email.js';
 import { teste } from './teste.js';
+import { corrigir } from './corrigir.js';
 import { caixa, aviso, erro as mostrarErro, negrito, cinza, verde, link } from './visual.js';
 
 const raiz = path.join(import.meta.dirname, '..');
@@ -256,6 +257,7 @@ admin.post('/recursos/:id/excluir', async (req, res) => {
 });
 
 app.use('/api/admin', admin);
+app.post('/api/corrigir', exigir(), corrigir);
 app.post('/api/teste', teste);
 app.use(express.static(path.join(raiz, 'Publicar')));
 

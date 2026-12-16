@@ -426,7 +426,7 @@ const TEMPLATE = `
       <button type="button" class="cancel">Cancelar</button>
     </div>
     <p class="note">Gratuito. Na primeira vez o download é grande, então use Wi-Fi e um computador. Em janela anônima ou com pouco espaço, ele se repete a cada visita.</p>
-    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao <a href="https://languagetool.org" target="_blank">LanguageTool</a> para correção. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome.</p>
+    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao servidor do Start Smart para correção com o <a href="https://languagetool.org" target="_blank">LanguageTool</a>. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome.</p>
     <button type="button" class="open-notes"></button>
   </div>
 </section>
@@ -613,15 +613,23 @@ function applyLocal(text, lang) {
   return { fixed, reasons: [...reasons] };
 }
 
-// LanguageTool: corretor gratuito na internet. Se falhar ou demorar, a frase segue como estava.
+// LanguageTool no servidor do Start Smart. Se falhar ou demorar, a frase segue como estava.
+let languageToolPause = 0; // depois de uma recusa, espera antes de tentar de novo
+
 async function languageTool(text, lang) {
-  const out = { fixed: text, reasons: [] };
+  const out = { fixed: text, reasons: [], unavailable: false };
+  if (Date.now() < languageToolPause) return { ...out, unavailable: true };
   try {
-    const response = await fetch("https://api.languagetool.org/v2/check", {
+    const response = await fetch("/api/corrigir", {
       method: "POST",
-      body: new URLSearchParams({ text, language: lang === "en" ? "en-US" : lang, motherTongue: "pt-BR" }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang }),
       signal: AbortSignal.timeout(GRAMMAR_TIMEOUT),
     });
+    if (response.status === 429 || response.status === 503) {
+      languageToolPause = Date.now() + (Number(response.headers.get("retry-after")) || 30) * 1000;
+      return { ...out, unavailable: true };
+    }
     if (!response.ok) return out;
     let limit = text.length;
     // Do fim para o começo, para as posições continuarem valendo.
@@ -1284,11 +1292,20 @@ class EnglishTutor extends HTMLElement {
     const lang = this.choice.lang;
     return this.harper(message.content, lang).then(async (local) => {
       const remote = await languageTool(local.fixed, lang);
+      this.correctorNotice(remote.unavailable);
       const reasons = [...local.reasons, ...remote.reasons];
       if (!reasons.length) return;
       message.checked = { fixed: remote.fixed, reasons };
       this.checks.set(message.content, message.checked);
     });
+  }
+
+  // Avisa o aluno quando a frase passou sem o LanguageTool.
+  correctorNotice(unavailable) {
+    const hint = this.$(".hint");
+    const text = "Um dos corretores está indisponível agora. Algumas correções podem faltar.";
+    if (unavailable) { hint.textContent = text; hint.hidden = false; }
+    else if (hint.textContent === text) hint.hidden = true;
   }
 
   harper(content, lang) {

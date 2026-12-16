@@ -38,3 +38,14 @@ e confirme que a hospedagem permite conexões SMTP.
 
 A pasta Podcasts_privados não vai para o Git (.gitignore). Envie-a à hospedagem
 separadamente, na raiz do projeto, ou os áudios não aparecerão.
+
+## Corretor LanguageTool próprio
+O site envia as frases para `/api/corrigir`, e o servidor repassa ao seu LanguageTool.
+Sem ele, o site funciona, mas sem essa camada de correção.
+
+1. Instale o Docker (docker.com). Reserve cerca de 1,5 GB de memória livre.
+2. Na pasta do projeto: `docker compose up -d`
+3. Teste: `curl -d "language=en-US" -d "text=This is an test." http://localhost:8010/v2/check`
+
+Na hospedagem, rode o LanguageTool em um serviço ou máquina que aceite Docker e
+preencha `LANGUAGETOOL_URL`. Não deixe essa porta aberta para a internet.

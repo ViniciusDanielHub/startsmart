@@ -44,7 +44,15 @@ export const RULES = [
   rule("\\bI(?: am)? born\\b", "I was born", 'Nascimento fica no passado: "I was born".'),
   rule("\\bI(?: am|'m) of (Brazil)\\b", "I am from $1", 'Origem usa "from": I am from Brazil.'),
 
+  rule("\\bI(?: am|'m) not agree\\b", "I don't agree", '\"Agree\" é verbo: a negativa é \"I don\'t agree\".'),
+  rule(`${START}are you agree\\b`, "$1Do you agree", 'Com \"agree\", a pergunta usa \"do\": Do you agree?'),
+  rule("\\bhow is your name\\b", (m) => `${m[0] === "H" ? "What" : "what"} is your name`, 'Para perguntar o nome, use \"What is your name?\".'),
+  rule("\\b(congratulations) for (?=(?:your|the|this|my|his|her)\\b)", "$1 on ", 'O certo é \"congratulations on\".'),
+  rule("\\b(go|goes|went|going) to there\\b", "$1 there", 'Antes de \"there\" não vai \"to\".'),
+
   // ---------- concordância ----------
+  rule(`${START}(everyone|everybody) are\\b`, "$1$2 is", '\"Everyone\" é singular: use \"is\".'),
+  rule(`${START}(everyone|everybody) have\\b`, "$1$2 has", '\"Everyone\" é singular: use \"has\".'),
   rule("\\b(he|she) don't\\b", "$1 doesn't", "Com he e she, a negativa é doesn't."),
   rule(`${START}it don't\\b`, "$1It doesn't", "Com it, a negativa é doesn't."),
   rule("(?<!\\b(?:does|did|doesn't|didn't|will|won't|can|can't|could|would|should|may|might|must|make|makes|made|let|lets|help|see|saw|hear|heard|and)\\s)\\b(he|she) have\\b", "$1 has", 'Com he e she, "have" vira "has".'),
@@ -54,9 +62,9 @@ export const RULES = [
   rule(`${START}(he|she|it) are\\b`, "$1$2 is", 'Com he, she e it, use "is".'),
   rule(`${START}there has (a|an|one)\\b`, "$1There is $2", 'Para "tem" no sentido de "existe", use "there is" ou "there are".'),
   rule(`${START}there (?:have|has) (many|a lot of people)\\b`, "$1There are $2", 'Para "tem" no sentido de "existe", use "there are".'),
-  rule("\\bpeople is\\b", "people are", '"People" é plural, por isso usa "are".'),
-  rule("\\bpeople was\\b", "people were", '"People" é plural, por isso usa "were".'),
-  rule("\\bpeople has\\b", "people have", '"People" é plural, por isso usa "have".'),
+  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople is\\b", "people are", '"People" é plural, por isso usa "are".'),
+  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople was\\b", "people were", '"People" é plural, por isso usa "were".'),
+  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople has\\b", "people have", '"People" é plural, por isso usa "have".'),
 
   // ---------- auxiliares e verbos ----------
   rule(`\\b(didn't|did not) (${any(BASE)})\\b`, (m, aux, verb) => `${aux} ${BASE[verb.toLowerCase()]}`, "Depois de didn't, o verbo fica na forma base."),
@@ -75,15 +83,17 @@ export const RULES = [
 
   // ---------- preposições ----------
   rule("\\b(depend|depends|depended|depending) of\\b", "$1 on", 'O certo é "depend on".'),
-  rule("\\bmarried with (?=(?:a|an|my|him|her)\\b)", "married to ", 'Casado com alguém é "married to".'),
+  rule("\\bmarried with (?=(?:a|an|my|him|her)\\b)(?!(?:a|an|my|her) (?:\\w+ )?(?:child|children|kids?|son|daughter|baby)\\b)", "married to ", 'Casado com alguém é "married to".'),
   rule("\\b(listen|listens|listened|listening) (music|the radio)\\b", "$1 to $2", '"Listen" pede "to": listen to music.'),
   rule("\\b(go|goes|went|going) to home\\b", "$1 home", 'Antes de "home" não vai "to": go home.'),
   rule("\\b(go|goes|went|going) to the work\\b", "$1 to work", 'Quando é o seu trabalho, não se usa "the": go to work.'),
-  rule("\\bat the (morning|afternoon|evening)\\b", "in the $1", 'Partes do dia usam "in": in the morning.'),
+  rule("\\bat the (morning|afternoon|evening)\\b(?=\\s*(?:[.!?,;]|$))", "in the $1", 'Partes do dia usam "in": in the morning.'),
   rule("\\bin (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?=\\s*(?:[.!?,]|$|morning\\b|night\\b))", "on $1", 'Dias da semana usam "on": on Monday.'),
   rule("\\bdifferent of\\b", "different from", 'O certo é "different from".'),
   rule("\\b(discuss|discussed|discussing) about\\b", "$1", '"Discuss" não leva "about".'),
-  rule("\\b(explain|explains|explained) me\\b", "$1 to me", 'O certo é "explain to me".'),
+  // "explain me this" pede outra ordem; antes de outros complementos, é melhor não mexer.
+  rule("\\b(explain|explains|explained) me (this|that|it)\\b(?=\\s*(?:[.!?,;]|$))", "$1 $2 to me", 'A coisa explicada vem antes da pessoa: explain this to me.'),
+  rule("\\b(explain|explains|explained) me\\b(?=\\s*(?:[.!?,;]|$)|\\s+(?:how|why|what|if)\\b)", "$1 to me", 'O certo é \"explain to me\".'),
   rule("\\b(he|she|they) said me\\b", "$1 told me", 'Para "me disse", use "told me".'),
 
   // ---------- expressões ----------
