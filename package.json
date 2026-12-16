@@ -9,7 +9,8 @@
     "start": "node --env-file-if-exists=.env servidor/index.js",
     "criar-admin": "node --env-file-if-exists=.env servidor/criar-admin.js",
     "iniciar": "node iniciar.js",
-    "test": "node --test \"Publicar/juju/*.test.mjs\""
+    "test": "node --test \"Publicar/juju/*.test.mjs\"",
+    "golden": "node Publicar/juju/golden.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
