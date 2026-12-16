@@ -2,6 +2,8 @@
 import { applyRules } from "./rules.js";
 import { applyLocal } from "./local.js";
 import { writtenInPortuguese } from "./idioma.js";
+import { setupVoice } from "./voz.js";
+import { bestVoice } from "./voz-escolha.js";
 
 const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
 Student level: {level}.
@@ -663,8 +665,8 @@ function speak(text, lang) {
   const english = text.replace(/[✅💡*]/gu, "").trim();
   const utterance = new SpeechSynthesisUtterance(english);
   utterance.lang = lang;
-  utterance.voice = speechSynthesis.getVoices().find((v) => v.lang === lang) || null;
-  utterance.rate = 0.9;
+  utterance.voice = bestVoice(lang);
+  utterance.rate = 0.95;
   speechSynthesis.speak(utterance);
 }
 
@@ -698,6 +700,7 @@ class EnglishTutor extends HTMLElement {
     }
     this.open();
     this.setupMic();
+    this.voice = setupVoice(this, Recognition, LANGS);
     this.countNotes();
     root.querySelectorAll(".open-notes").forEach((b) => (b.onclick = () => this.openNotes()));
     this.$(".close").onclick = () => this.show(this.back);
@@ -730,7 +733,7 @@ class EnglishTutor extends HTMLElement {
     }
   }
 
-  disconnectedCallback() { this.mic?.abort(); window.speechSynthesis?.cancel(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
+  disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
 
   // Título e ícone da aba no idioma escolhido. Dentro de outro site, não mexe em nada.
   brandTab(code) {
@@ -788,6 +791,7 @@ class EnglishTutor extends HTMLElement {
   }
 
   show(screen) {
+    if (screen !== "chat") this.voice?.close();
     this.toggleAttribute("busy", screen !== "setup");
     this.$(".setup").hidden = screen !== "setup";
     this.$(".chat").hidden = screen !== "chat";
@@ -934,6 +938,7 @@ class EnglishTutor extends HTMLElement {
     this.$(".send").hidden = busy;
     this.$(".stop").hidden = !busy;
     this.$(".reset").disabled = this.$(".back").disabled = this.$(".chat .open-notes").disabled = busy;
+    if (!busy) this.dispatchEvent(new Event("tutor-idle"));
   }
 
   restore(key) {
@@ -1021,6 +1026,7 @@ class EnglishTutor extends HTMLElement {
   }
 
   addListen(bubble, result) {
+    this.lastResult = result; // o modo de voz lê daqui
     if (!window.speechSynthesis || !result.spoken) return;
     const button = document.createElement("button");
     button.type = "button";
@@ -1065,6 +1071,7 @@ class EnglishTutor extends HTMLElement {
   }
 
   reset() {
+    this.voice?.close();
     this.history = [];
     this.save();
     window.speechSynthesis?.cancel();
