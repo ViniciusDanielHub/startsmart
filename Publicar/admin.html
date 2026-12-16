@@ -23,7 +23,9 @@ button,.botao{background:#ffffff12;border:1px solid var(--linha);border-radius:1
 button:hover,.botao:hover{filter:brightness(1.2)}button:disabled{opacity:.55;cursor:wait}
 .primario{background:var(--vermelho);border-color:transparent;color:#fff}
 .perigo{color:var(--rosa)}
-.marca{font-size:1.15rem;font-weight:800}.marca span{color:var(--vermelho)}
+.marca{width:9rem;height:9rem;border-radius:50%;display:block;justify-self:center;align-self:center;flex:none}
+#login .marca{width:11rem;height:11rem}
+@media(max-width:760px){aside .marca{width:4rem;height:4rem}}
 .cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:16px;padding:1.25rem}
 
 #entrada{min-height:100vh;display:grid;place-items:center;padding:1rem;background:radial-gradient(60rem 30rem at 15% 0,#e8112a26,transparent),radial-gradient(50rem 30rem at 100% 100%,#6429f52e,transparent)}
@@ -83,16 +85,20 @@ dialog h2{margin-bottom:1rem}
   aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.75rem;padding:1rem;border-right:0;border-bottom:1px solid var(--linha)}
   nav{order:3;width:100%;grid-auto-flow:column}nav button{text-align:center;padding:.5rem}
   nav button[aria-current=page]{box-shadow:inset 0 -3px var(--vermelho)}
-  .rodape{margin:0 0 0 auto;grid-auto-flow:column}
+  .rodape{margin:0 0 0 auto;grid-auto-flow:column;gap:.5rem}
+  aside .rodape>*{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:0 1rem;border-radius:99px;background:#ffffff0f;border:1px solid var(--linha);color:var(--texto);font-weight:600;font-size:.85rem}
+  #painel .rodape svg{display:block}
+  aside .rodape #sair{background:#e8112a1f;border-color:#e8112a66;color:var(--rosa)}
   .duplo{grid-template-columns:1fr}.numeros{gap:.5rem}.numeros .cartao{padding:.8rem}
 }
+.rodape svg{display:none;width:1.1rem;height:1.1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
 
 <div id="entrada" hidden>
 <form id="login" class="cartao">
-<div class="marca">Start<span>Smart</span></div>
+<img class="marca" src="./img/logo-startsmart.jpg" alt="Start Smart">
 <div><h1>Painel do admin</h1><p class="suave">Entre para gerenciar seus alunos.</p></div>
 <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
 <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
@@ -104,15 +110,15 @@ dialog h2{margin-bottom:1rem}
 
 <div id="painel" hidden>
 <aside>
-<div class="marca">Start<span>Smart</span></div>
+<img class="marca" src="./img/logo-startsmart.jpg" alt="Start Smart">
 <nav aria-label="Seções">
 <button type="button" data-tela="alunos" aria-current="page">Alunos</button>
 <button type="button" data-tela="links">Links</button>
 <button type="button" data-tela="conta">Minha conta</button>
 </nav>
 <div class="rodape">
-<a class="botao" href="./index.html">Ver site</a>
-<button id="sair" type="button">Sair</button>
+<a class="botao" href="./index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Ver site</a>
+<button id="sair" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></svg>Sair</button>
 </div>
 </aside>
 
@@ -170,6 +176,16 @@ dialog h2{margin-bottom:1rem}
 <label>E-mail <input name="email" type="email" maxlength="150" required></label>
 <p class="erro" role="alert"></p>
 <div class="botoes"><button type="button" data-fechar>Cancelar</button><button class="primario">Cadastrar</button></div>
+</form>
+</dialog>
+
+<dialog id="d-editar">
+<form id="editar">
+<h2>Editar aluno</h2>
+<label>Nome <input name="nome" minlength="2" maxlength="100" required></label>
+<label>E-mail <input name="email" type="email" maxlength="150" required></label>
+<p class="erro" role="alert"></p>
+<div class="botoes"><button type="button" data-fechar>Cancelar</button><button class="primario">Salvar</button></div>
 </form>
 </dialog>
 

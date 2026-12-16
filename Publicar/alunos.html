@@ -4,53 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ecossistema | Start Smart</title>
-<style>
-*{box-sizing:border-box}
-body{background:#111116;color:#fff;font:1rem/1.5 system-ui;margin:0;padding:2rem 1rem}
-main{max-width:52rem;margin:auto}a{color:#d6c8ff}form{display:grid;gap:.65rem;max-width:30rem}
-[hidden]{display:none!important}input,button,select{font:inherit;padding:.65rem;border-radius:.5rem}
-button{background:#a81328;color:white;border:0;cursor:pointer}
-button:disabled{opacity:.65}input,select{border:1px solid #aaa;color:#141419;background:white}
-nav,.filtros{display:flex;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
-nav a,article{background:#202029;border:1px solid #444452;border-radius:.75rem;padding:.8rem}
-nav a[aria-current=page]{outline:2px solid #dacaff}
-.filtros label{display:grid;gap:.25rem}article{margin:.75rem 0}
-article h3{margin:0 0 .6rem}audio{display:block;width:100%;margin:1rem 0}
-summary{cursor:pointer;margin-top:.65rem}.status{min-height:1.5em}
-#aviso{font-weight:700;margin:0}#aviso.erro{color:#ff9a9a}#aviso.certo{color:#8ee6a0}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;family=Allura&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./alunos.css">
 </head>
-<body>
-<main>
-<a href="./index.html">Voltar ao site</a>
-<h1 id="titulo">Ecossistema Start Smart</h1>
-<p id="status" class="status" role="status">Verificando o acesso.</p>
+<body class="inview fora">
+<header class="hero"><div class="wrap"><div class="nav"><a class="logo" href="index.html" aria-label="Start Smart, início"><img src="img/55323d41.png" alt="Start Smart – Linguistic Intelligence Consulting"></a><nav><a href="index.html#inicio">Início</a><a href="index.html#v-cursos">Cursos e Aulas</a><a href="index.html#v-experiencias">Experiências</a><a href="index.html#v-servicos">Serviços</a><a href="index.html#v-ecossistema" class="on">Ecossistema</a><a href="index.html#v-depoimentos">Depoimentos</a><a href="index.html#v-sobre">Sobre nós</a></nav></div></div></header>
+<main class="wrap view">
+<a class="back" href="index.html">‹ Voltar</a>
+<div class="phero ph-t"><h2 id="titulo">Ecossistema</h2><p class="sub">Podcast, biblioteca digital e a Juju, nossa assistente de IA, para praticar no seu dia a dia.</p></div>
+<p id="status" role="status">Verificando o acesso.</p>
 <form id="login" hidden>
-<label for="email">E-mail cadastrado</label><input id="email" type="email" autocomplete="username" required>
-<label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
-<button>Entrar</button>
+<a class="logo" href="index.html" aria-label="Start Smart, início"><img src="img/55323d41.png" alt="Start Smart – Linguistic Intelligence Consulting"></a>
+<h2>Área do aluno</h2>
+<label for="email">E-mail cadastrado</label><input id="email" type="email" inputmode="email" autocapitalize="none" autocorrect="off" enterkeyhint="next" autocomplete="username" required>
+<label for="senha">Senha</label><input id="senha" type="password" enterkeyhint="go" autocomplete="current-password" required>
+<button class="btn red">Entrar</button>
 </form>
 <section id="area" hidden>
-<nav aria-label="Ecossistema">
-<a href="?recurso=juju">Juju</a>
-<a href="?recurso=podcast">Podcast exclusivo</a>
-<a href="?recurso=community">Start Community</a>
-<a href="?recurso=biblioteca">Biblioteca digital</a>
-</nav>
+<div class="so-inicio"><h3>Conteúdo exclusivo do Ecossistema</h3><p class="ltsub">Podcast, biblioteca digital e a Juju, nossa assistente de IA, para continuar praticando.</p><div class="ltgrid"><a class="lcard pod" href="?recurso=podcast"><img src="img/2e6bd961.webp" alt=""><span class="lc-sh"></span><span class="lc-top"><span class="lc-chip"><span class="lc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Podcast</span></span><span class="lc-bot"><span class="lc-tx"><b>Podcast exclusivo</b><small>Temas para a sua profissão e objetivos</small></span><span class="lc-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg></span></span></a><a class="lcard lib" href="?recurso=biblioteca"><img src="img/3bfdc679.webp" alt=""><span class="lc-sh"></span><span class="lc-top"><span class="lc-chip">E-books</span><span class="lc-chip">Guias</span></span><span class="lc-bot"><span class="lc-tx"><b>Biblioteca digital</b><small>E-books e guias</small></span><span class="lc-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg></span></span></a><a class="lcard ju" href="?recurso=juju"><img src="img/315f4a1b.webp" alt="Juju"><span class="lc-sh"></span><span class="lc-top"><span class="lc-chip">IA · Chatbot de idiomas</span></span><span class="lc-bot"><span class="lc-tx"><b>Juju, assistente de idiomas com IA</b><small>Converse e pratique idiomas a qualquer hora.</small></span><span class="lc-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg></span></span></a></div>
+<p class="cta-row"><a class="btn red" href="https://wa.me/5511988438295?text=Ol%C3%A1%2C%20Start%20Smart!%20Tudo%20bem%3F%0A%0AConheci%20a%20Start%20Smart%20pelo%20site%20e%20tenho%20muito%20interesse%20em%20conhecer%20o%20projeto%20e%20as%20aulas.%0A%0AMeu%20objetivo%20%C3%A9%20evoluir%20na%20comunica%C3%A7%C3%A3o%20em%20outro%20idioma%20com%20mais%20confian%C3%A7a%2C%20principalmente%20para%20a%20minha%20vida%20profissional.%0A%0APodemos%20agendar%20uma%20conversa%3F%20Fico%20no%20aguardo%20e%20agrade%C3%A7o%20desde%20j%C3%A1!" target="_blank" rel="noopener">Quero participar do próximo encontro</a><a class="btn line" href="?recurso=community">Start Community</a></p></div>
 <div id="conteudo"></div>
 </section>
-<details id="conta" hidden><summary>Trocar minha senha</summary>
-<form id="trocar">
-<label for="atual">Senha atual</label><input id="atual" name="atual" type="password" autocomplete="current-password" required>
-<label for="nova">Nova senha (mínimo 8 caracteres)</label><input id="nova" name="nova" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
-<button>Salvar nova senha</button>
-<p id="aviso" role="status"></p>
-</form>
-</details>
-<p><button id="sair" type="button" hidden>Sair</button></p>
 </main>
+<footer id="conversa"><div class="wrap"><img src="img/55323d41.png" alt=""><span><b class="n1">Start</b> <b class="n2">Smart</b> – Linguistic Intelligence Consulting</span><a class="btn red" style="margin-left:auto" href="https://wa.me/5511988438295?text=Ol%C3%A1%2C%20Start%20Smart!%20Tudo%20bem%3F%0A%0AConheci%20a%20Start%20Smart%20pelo%20site%20e%20tenho%20muito%20interesse%20em%20conhecer%20o%20projeto%20e%20as%20aulas.%0A%0AMeu%20objetivo%20%C3%A9%20evoluir%20na%20comunica%C3%A7%C3%A3o%20em%20outro%20idioma%20com%20mais%20confian%C3%A7a%2C%20principalmente%20para%20a%20minha%20vida%20profissional.%0A%0APodemos%20agendar%20uma%20conversa%3F%20Fico%20no%20aguardo%20e%20agrade%C3%A7o%20desde%20j%C3%A1!" target="_blank" rel="noopener"><span data-i18n="cta_talk">Agende uma conversa</span></a></div></footer>
 <script type="module" src="./alunos.js"></script>
-<script type="module" src="./senha.js"></script>
 <script type="module" src="./olho.js"></script>
 </body>
 </html>

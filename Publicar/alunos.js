@@ -1,5 +1,5 @@
 const nomes = {
-  ecossistema: 'Ecossistema Start Smart',
+  ecossistema: 'Ecossistema',
   podcast: 'Podcast exclusivo',
   biblioteca: 'Biblioteca digital',
   juju: 'Juju',
@@ -11,10 +11,12 @@ const status = document.querySelector('#status');
 const login = document.querySelector('#login');
 const area = document.querySelector('#area');
 const conteudo = document.querySelector('#conteudo');
-const sair = document.querySelector('#sair');
-const conta = document.querySelector('#conta');
 document.querySelector('#titulo').textContent = nomes[recurso];
 document.querySelector(`nav a[href="?recurso=${recurso}"]`)?.setAttribute('aria-current', 'page');
+if (recurso !== 'ecossistema') {
+  document.body.classList.add('dentro');
+  document.querySelector('.back').href = './alunos.html';
+}
 
 let versao = 0;
 function limparAudio() {
@@ -98,8 +100,7 @@ async function mostrar() {
   if (pedido !== versao) return;
   if (eu.status !== 401 && !eu.ok) throw new Error('indisponível');
   login.hidden = eu.ok;
-  sair.hidden = !eu.ok;
-  conta.hidden = !eu.ok;
+  document.body.classList.toggle('fora', !eu.ok);
   if (!eu.ok) {
     status.textContent = 'Entre com o e-mail e a senha cadastrados pela Start Smart.';
     return;
@@ -165,14 +166,6 @@ login.addEventListener('submit', async event => {
   } finally {
     senha.value = '';
     botao.disabled = false;
-  }
-});
-sair.addEventListener('click', async () => {
-  try {
-    await enviar('sair', {});
-    await mostrar();
-  } catch {
-    falha();
   }
 });
 

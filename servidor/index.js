@@ -123,6 +123,24 @@ admin.post('/alunos', async (req, res) => {
   await entregarSenha(res, { nome, email }, senha);
 });
 
+admin.post('/alunos/:id/editar', async (req, res) => {
+  const id = Number(req.params.id) | 0;
+  const nome = String(req.body?.nome ?? '').trim();
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (nome.length < 2 || nome.length > 100 || email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(422).json({ erro: 'Confira o nome e o e-mail.' });
+  }
+  try {
+    const { rowCount } = await db.query(
+      `UPDATE ss_usuarios SET nome = $1, email = $2 WHERE id = $3 AND papel = 'aluno'`, [nome, email, id]);
+    if (!rowCount) return res.status(404).json({ erro: 'Aluno não encontrado.' });
+    res.json({ ok: true });
+  } catch (erro) {
+    if (erro.code === '23505') return res.status(409).json({ erro: 'Este e-mail já está cadastrado.' });
+    throw erro;
+  }
+});
+
 admin.post('/alunos/:id/senha', async (req, res) => {
   const id = Number(req.params.id) | 0;
   const senha = novaSenha();
@@ -138,6 +156,13 @@ admin.post('/alunos/:id/ativo', async (req, res) => {
   const id = Number(req.params.id) | 0;
   await db.query(`UPDATE ss_usuarios SET ativo = $1 WHERE id = $2 AND papel = 'aluno'`, [req.body?.ativo === true, id]);
   if (req.body?.ativo !== true) await db.query('DELETE FROM ss_sessoes WHERE usuario_id = $1', [id]);
+  res.json({ ok: true });
+});
+
+admin.post('/alunos/:id/excluir', async (req, res) => {
+  // As sessões do aluno são apagadas junto (ON DELETE CASCADE).
+  const { rowCount } = await db.query(`DELETE FROM ss_usuarios WHERE id = $1 AND papel = 'aluno'`, [Number(req.params.id) | 0]);
+  if (!rowCount) return res.status(404).json({ erro: 'Aluno não encontrado.' });
   res.json({ ok: true });
 });
 

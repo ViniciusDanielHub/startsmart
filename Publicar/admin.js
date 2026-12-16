@@ -104,6 +104,14 @@ function desenharAlunos() {
     el('span', 'suave', a.email),
     el('span', a.ativo ? 'selo' : 'selo off', a.ativo ? 'Ativo' : 'Bloqueado'),
     [
+      botao('Editar', async () => {
+        const form = $('#editar');
+        form.dataset.id = a.id;
+        form.elements.nome.value = a.nome;
+        form.elements.email.value = a.email;
+        form.querySelector('.erro').textContent = '';
+        $('#d-editar').showModal();
+      }),
       botao('Nova senha', async () => {
         if (await confirmar('Gerar nova senha?', `A senha atual de ${a.nome} deixará de funcionar.`)) {
           mostrarAcesso(a.nome, await api(`admin/alunos/${a.id}/senha`, {}));
@@ -115,6 +123,12 @@ function desenharAlunos() {
         await carregarAlunos();
         toast(a.ativo ? 'Aluno bloqueado.' : 'Aluno liberado.');
       }, a.ativo ? 'perigo' : ''),
+      botao('Excluir', async () => {
+        if (!(await confirmar('Excluir aluno?', `${a.nome} (${a.email}) será apagado. Não dá para desfazer.`))) return;
+        await api(`admin/alunos/${a.id}/excluir`, {});
+        await carregarAlunos();
+        toast('Aluno excluído.');
+      }, 'perigo'),
     ],
   ));
   $('#alunos').replaceChildren(...(itens.length ? itens
@@ -175,6 +189,12 @@ enviar('#novo', async (dados, form) => {
   $('#d-novo').close();
   mostrarAcesso(dados.nome.trim(), resultado);
   await carregarAlunos();
+});
+enviar('#editar', async (dados, form) => {
+  await api(`admin/alunos/${form.dataset.id}/editar`, dados);
+  $('#d-editar').close();
+  await carregarAlunos();
+  toast('Aluno atualizado.');
 });
 enviar('#link', async (dados, form) => {
   await api('admin/recursos', dados);
