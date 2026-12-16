@@ -1,7 +1,35 @@
 // Modo de voz contínuo: ouve, envia, lê a resposta em voz alta e volta a ouvir.
 import { bestVoice } from "./voz-escolha.js";
 
-const SILENCE = 1500; // pausa que encerra a fala do aluno
+const SILENCE = 1400; // pausa que encerra a fala, depois que o navegador fecha a frase
+const HESITATION = 2000; // frase ainda aberta: dá mais tempo para o aluno pensar
+
+// No Android, cada resultado pode repetir o anterior ("I", "I am", "I am fine").
+export function joinResults(transcripts, cumulative) {
+  return transcripts.reduce((all, raw) => {
+    const part = raw.trim();
+    if (cumulative && all && part.toLowerCase().startsWith(all.toLowerCase())) return part;
+    return `${all} ${part}`.trim();
+  }, "");
+}
+
+// Uma frase por vez, e frases longas em pedaços: o Chrome corta falas compridas.
+export function splitSpeech(text, max = 180) {
+  const clean = text.replace(/[✅💡🌐*]/gu, "").replace(/\s+/g, " ").trim();
+  return clean.split(/(?<=[.!?…])\s+/).flatMap((sentence) => {
+    const parts = [];
+    let rest = sentence;
+    while (rest.length > max) {
+      const head = rest.slice(0, max);
+      let cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(": ")) + 1;
+      if (cut < max / 3) cut = head.lastIndexOf(" ");
+      if (cut <= 0) cut = max;
+      parts.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    return [...parts, rest];
+  }).filter(Boolean);
+}
 
 const CSS = `
 .modes{display:flex;gap:4px;justify-content:center;padding:8px}
@@ -22,7 +50,7 @@ const CSS = `
 `;
 
 const LABELS = {
-  listening: "Ouvindo… pode falar",
+  listening: "Ouvindo… pode falar. Toque na Juju para enviar",
   thinking: "Pensando…",
   speaking: "Juju está falando. Toque nela para interromper",
   paused: "Microfone pausado. Toque na Juju para continuar",
@@ -57,6 +85,19 @@ export function setupVoice(tutor, Recognition, langs) {
   const pauseButton = panel.querySelector(".pause");
 
   let active = false, state = "paused", mic = null, timer = 0;
+  let utterance = null; // guarda a referência: o Chrome pode descartar a fala e nunca avisar o fim
+  let send = null; // envia já o que foi ouvido, sem esperar o silêncio
+  let waiting = false; // há uma resposta a caminho
+  let lock = null; // mantém a tela do celular acesa durante a conversa
+  const cumulative = /Android/i.test(globalThis.navigator?.userAgent ?? "");
+
+  const awake = async () => {
+    try {
+      const next = await navigator.wakeLock?.request("screen");
+      if (!active) return void next?.release();
+      lock = next;
+    } catch { } // sem suporte ou bateria fraca: segue sem
+  };
   let turn = 0; // muda a cada troca de estado e invalida os eventos antigos
 
   const set = (next) => {
@@ -72,6 +113,8 @@ export function setupVoice(tutor, Recognition, langs) {
     clearTimeout(timer);
     mic?.abort();
     mic = null;
+    send = null;
+    utterance = null;
     speechSynthesis.cancel();
   };
 
@@ -88,6 +131,7 @@ export function setupVoice(tutor, Recognition, langs) {
     set("listening");
     const mine = turn;
     let heard = "", before = ""; // "before" guarda o que veio antes de o navegador reiniciar o microfone
+    let failures = 0;
 
     const finish = () => {
       if (mine !== turn) return;
@@ -97,8 +141,10 @@ export function setupVoice(tutor, Recognition, langs) {
       set("thinking");
       caption.textContent = `Você: ${text}`;
       tutor.lastResult = null;
+      waiting = true;
       tutor.send(text);
     };
+    send = finish;
 
     const start = () => {
       const rec = new Recognition();
@@ -107,13 +153,17 @@ export function setupVoice(tutor, Recognition, langs) {
       rec.interimResults = true;
       rec.onresult = (e) => {
         if (mine !== turn) return;
-        heard = `${before} ${[...e.results].map((r) => r[0].transcript).join(" ")}`.trim();
+        const results = [...e.results];
+        failures = 0;
+        heard = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
         caption.textContent = `Você: ${heard}`;
         clearTimeout(timer);
-        timer = setTimeout(finish, SILENCE);
+        timer = setTimeout(finish, results.at(-1)?.isFinal ? SILENCE : HESITATION);
       };
       rec.onerror = (e) => {
         if (mine !== turn || e.error === "aborted" || e.error === "no-speech") return;
+        // Oscilação de rede: o "onend" reabre o microfone. Só desiste se insistir.
+        if (e.error === "network" && ++failures < 3) return;
         pause(e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "Permita o uso do microfone e toque na Juju."
           : "Não consegui usar o microfone. Toque na Juju para tentar de novo.");
@@ -122,10 +172,14 @@ export function setupVoice(tutor, Recognition, langs) {
       rec.onend = () => {
         if (mine !== turn) return;
         before = heard;
-        setTimeout(() => mine === turn && start(), 250);
+        setTimeout(() => mine === turn && start(), 100);
       };
       mic = rec;
-      try { rec.start(); } catch { pause("Não consegui abrir o microfone. Toque na Juju."); }
+      try { rec.start(); } catch {
+        // O microfone anterior pode ainda estar fechando: tenta de novo antes de avisar.
+        if (++failures < 3) setTimeout(() => mine === turn && start(), 300);
+        else pause("Não consegui abrir o microfone. Toque na Juju.");
+      }
     };
     start();
   }
@@ -135,44 +189,60 @@ export function setupVoice(tutor, Recognition, langs) {
     set("speaking");
     const mine = turn;
     const lang = langs[tutor.choice.lang].speech;
-    // Uma frase por vez: o Chrome corta falas longas.
-    const parts = text.replace(/[✅💡🌐*]/gu, "").split(/(?<=[.!?])\s+/).filter((p) => p.trim());
+    const parts = splitSpeech(text);
     const next = () => {
       if (mine !== turn) return;
       clearTimeout(timer);
       const part = parts.shift();
       // Pequena espera para o microfone não captar o fim da própria fala.
       if (!part) return void (timer = setTimeout(listen, 400));
-      const u = new SpeechSynthesisUtterance(part);
+      const u = (utterance = new SpeechSynthesisUtterance(part));
       u.lang = lang;
       u.voice = bestVoice(lang);
       u.rate = 0.95;
       let done = false;
-      u.onend = u.onerror = () => { if (!done) { done = true; next(); } };
-      timer = setTimeout(u.onend, 4000 + part.length * 150); // caso o navegador não avise o fim
+      const end = () => { if (!done) { done = true; next(); } };
+      u.onend = u.onerror = end;
+      // Caso o navegador não avise o fim: limpa a fila e segue.
+      timer = setTimeout(() => {
+        done = true;
+        speechSynthesis.cancel();
+        timer = setTimeout(next, 100);
+      }, 4000 + part.length * 150);
+      speechSynthesis.resume?.();
       speechSynthesis.speak(u);
     };
-    next();
+    // O Chrome pode engolir uma fala pedida logo depois de cancel().
+    timer = setTimeout(next, 100);
   }
 
   // O tutor terminou de responder.
   tutor.addEventListener("tutor-idle", () => {
-    if (!active || state !== "thinking") return;
+    const expected = waiting;
+    waiting = false;
+    if (!active) return;
     const result = tutor.lastResult;
+    const show = () => {
+      const talk = result.talk.join(" ");
+      caption.textContent = result.right ? `Correção: ${result.right}\n${result.why || ""}\n\n${talk}` : talk;
+      return talk || result.spoken;
+    };
+    // Pausado enquanto pensava: mostra a resposta, sem falar.
+    if (state !== "thinking") return void (state === "paused" && expected && result && show());
     if (!result) {
       // Resposta falhou ou foi interrompida: não deixa a frase presa na caixa de texto.
       root.querySelector("textarea").value = "";
       return pause(`${tutor.reply.textContent} Toque na Juju para tentar de novo.`);
     }
-    const talk = result.talk.join(" ");
-    caption.textContent = result.right ? `Correção: ${result.right}\n${result.why || ""}\n\n${talk}` : talk;
-    say(talk || result.spoken);
+    say(show());
   });
 
   function open() {
     if (active) return;
     active = true;
     tutor.mic?.abort();
+    awake();
+    if (tutor.busy) { tutor.lastResult = null; waiting = true; }
     speechSynthesis.speak(new SpeechSynthesisUtterance("")); // no iPhone, a fala precisa começar num toque
     chat.classList.add("voicing");
     panel.hidden = false;
@@ -185,7 +255,10 @@ export function setupVoice(tutor, Recognition, langs) {
   function close() {
     if (!active) return;
     active = false;
+    waiting = false;
     halt();
+    lock?.release().catch(() => { });
+    lock = null;
     chat.classList.remove("voicing");
     panel.hidden = true;
     textTab.setAttribute("aria-selected", "true");
@@ -197,10 +270,13 @@ export function setupVoice(tutor, Recognition, langs) {
   textTab.onclick = panel.querySelector(".end").onclick = close;
   panel.querySelector(".orb").onclick = () => {
     if (state === "speaking" || state === "paused") listen();
-    else if (state === "listening") pause();
+    else if (state === "listening") send?.(); // sem nada ouvido, continua ouvindo
   };
   pauseButton.onclick = () => (state === "paused" ? listen() : pause());
-  document.addEventListener("visibilitychange", () => { if (document.hidden && active) pause(); });
+  document.addEventListener("visibilitychange", () => { if (!active) return;
+    if (document.hidden) pause();
+    else awake();
+  });
 
   return { close };
 }
