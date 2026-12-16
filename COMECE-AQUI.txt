@@ -1,12 +1,15 @@
 START SMART - COMO ABRIR O SITE (sem instalar nada antes)
+Passo a passo ilustrado: abra o arquivo COMO-USAR.html (dois cliques).
 ==========================================================
 
 Você não precisa ter nada instalado no computador. Basta ter internet.
 
 NO MAC
   1. Dê dois cliques em  Iniciar-Mac.command
-     (se o Mac reclamar que o arquivo "não pode ser aberto", clique nele com o
-      botão direito, escolha "Abrir" e depois "Abrir" de novo. Só na 1ª vez.)
+     (se o Mac avisar que não pôde abrir o arquivo, clique em OK, abra
+      Ajustes do Sistema > Privacidade e Segurança, role até o fim e clique em
+      "Abrir mesmo assim". Depois dê dois cliques de novo. Só na 1ª vez.
+      Em Macs mais antigos: botão direito no arquivo > Abrir.)
 
 NO WINDOWS
   1. Dê dois cliques em  Iniciar-Windows.bat
