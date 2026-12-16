@@ -9,29 +9,6 @@ Em Cursos e Aulas, abra Inglês Básico, Intermediário ou Avançado para acessa
 o mesmo teste diagnóstico de 18 questões de gramática, vocabulário e leitura.
 Nome, e-mail e telefone com DDD são obrigatórios para iniciar.
 
-Publicação e envio
-Publique todos os arquivos de Publicar juntos em uma hospedagem com PHP 7.4+
-e envio por mail() habilitado. Use, se necessário, START_SMART_MAIL_FROM com
-um endereço remetente autorizado pela hospedagem. O destino confirmado é
-adm.start.smart@usa.com, em Publicar/enviar-teste.php.
-O resultado inclui contato, pontuação, acertos por bloco, nível sugerido e respostas.
-Um index.html aberto como arquivo local permite preencher o teste para conferir a
-interface. O envio depende da hospedagem. Antes de divulgar, faça um teste pelo
-endereço publicado e confirme a chegada na caixa de entrada do destinatário.
-
-
-Ecossistema exclusivo para alunos
-Publique a pasta Publicar. Mantenha Podcasts_privados fora da pasta pública do site.
-Execute acesso.sql no seu projeto Supabase e preencha Publicar/config.js com
-a URL e a chave pública do projeto. Habilite e-mail e senha no Supabase Auth.
-Crie as contas dos alunos e adicione o UUID de cada conta à tabela alunos.
-Remova a linha correspondente dessa tabela para revogar o acesso.
-
-No Storage privado startsmart-podcasts, envie o conteúdo de Podcasts_privados:
-catalogo.json na raiz e as oito pastas de áreas mantendo a estrutura.
-Cadastre os links de Juju, Biblioteca e Start Community em recursos, usando
-respectivamente as seções juju, biblioteca e community. Para conteúdo em
-plataformas externas, controle a entrada também na plataforma de destino.
-
-O acervo tem 240 episódios em inglês com vozes sintetizadas e roteiro.
-Teste o acesso com uma conta autorizada, uma conta sem autorização e sem login.
+Instalação, publicação e área de alunos: veja INSTALAR.md.
+O resultado do teste é enviado para adm.start.smart@usa.com (servidor/teste.js).
+O acervo de podcasts (Podcasts_privados) só é entregue a quem está logado.

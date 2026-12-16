@@ -284,7 +284,7 @@
       submit.disabled = true;
       status.textContent = text[8];
       try {
-        const response = await fetch('./enviar-teste.php', {
+        const response = await fetch('/api/teste', {
           method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
         });
         const result = await response.json();
