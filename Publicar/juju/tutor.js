@@ -36,8 +36,8 @@ const clean = (text) => text
 const HISTORY = 8;
 
 // A lista de modelos e a escolha inicial ficam em modelo.js (a pré-carga usa a mesma).
-const MAX_DOWNLOAD = 15 * 60; // segundos: acima disso, troca por um modelo menor
-const LOAD_TIMEOUT = 5 * 60_000; // sem nenhum sinal durante o carregamento
+const MAX_DOWNLOAD = 5 * 60; // segundos: acima disso, troca por um modelo menor
+const LOAD_TIMEOUT = 3 * 60_000; // sem nenhum sinal durante o carregamento
 const REPLY_TIMEOUT = 2 * 60_000; // sem nenhuma palavra durante a resposta
 const GRAMMAR_TIMEOUT = 4000; // se o Harper demorar mais, a resposta segue sem ele
 
@@ -477,22 +477,12 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // Escolhe sempre o melhor modelo que cabe no espaço livre. Falhas e downloads demorados são tratados depois.
 async function choose() {
-  // Celular: modelo leve (o maior costuma fechar a aba). Computador: o 2B, que carrega bem mais rápido que o 4B.
+  // Celular: modelo leve. Computador: o 2B, que carrega bem mais rápido que o 4B.
+  // Se não rodar ou baixar devagar, a fila montada em pick() desce para o próximo.
   return indicePadrao();
-  const cached = MODELS.indexOf(recall("cached"));
-  // Sem internet, só dá para usar o que já foi baixado.
-  if (cached >= 0) return cached; // modelo já salvo: usa direto
-  // A estimativa do navegador engana (na janela anônima, principalmente): testa gravando de verdade.
-  const fits = cached === 0 ? 0 : await room(cached);
-  // Um modelo já baixado não precisa de espaço novo.
-  const best = cached >= 0 ? Math.min(cached, fits) : fits;
-  // Com pouca memória os modelos maiores não rodam: nem começa. O navegador informa só um valor aproximado.
-  const gb = navigator.deviceMemory;
-  const memory = gb && gb <= 4 && cached !== 0 ? LIGHT : 0;
-  return best === MODELS.length ? best : Math.max(best, memory, Math.min(Number(recall("failed") ?? -1) + 1, LIGHT));
 }
 
-// Espaço que cada modelo precisa, com folga, do melhor ao 0.8B.
+// Espaço que cada modelo precisa, com folga, do melhor ao Llama 1B.
 const NEEDED = [3e9, 1.6e9, 7e8];
 
 // Grava blocos vazios até caber o melhor modelo ou o navegador recusar, e apaga tudo depois.
@@ -1326,9 +1316,9 @@ class EnglishTutor extends HTMLElement {
       // Mede a velocidade real do download e, se for demorar demais, troca por um menor.
       this.started ||= Date.now();
       const seconds = (Date.now() - this.started) / 1000;
-      if (!this.sped && !this.memory && this.step < LIGHT && seconds > 60 && percent > 0 && (seconds * (100 - percent)) / percent > MAX_DOWNLOAD) {
-        this.sped = true;
-        this.step += 1;
+      const devagar = percent > 0 ? (seconds * (100 - percent)) / percent > MAX_DOWNLOAD : seconds > 90; // 0% depois de 90 s: parado
+      if (!this.sped && !this.memory && this.step < LIGHT && seconds > 60 && devagar) {
+        this.step += 1; // sem travar em um só salto: se o próximo também for lento, desce de novo (para no mais leve)
         this.queue = this.queue.filter((i) => i !== this.step);
         this.$("progress").removeAttribute("value");
         this.$(".status").textContent = "Internet lenta: trocando por uma versão mais leve…";

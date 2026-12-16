@@ -5,7 +5,6 @@ const WEBLLM = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm";
 const MODELS = {
   "qwen3.5-4b": "Qwen3.5-4B",
   "qwen3.5-2b": "Qwen3.5-2B",
-  "qwen3.5-0.8b": "Qwen3.5-0.8B",
   "llama-3.2-1b": "Llama-3.2-1B-Instruct", // reserva de outra família
 };
 
