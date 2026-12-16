@@ -1,3 +1,17 @@
+# Jeito fácil (não precisa instalar nada)
+
+Dois cliques em `Iniciar-Mac.command` (Mac) ou `Iniciar-Windows.bat` (Windows).
+Ele baixa o Node.js sozinho (sem pedir senha de administrador), instala os
+componentes, cria o seu acesso de administrador, liga o site e abre o navegador.
+Passo a passo para leigos: `COMECE-AQUI.txt`.
+
+Sem `DATABASE_URL` no `.env`, o site usa um banco local automático (pasta `.dados`),
+ótimo para testar. Para usar o Neon, cole a connection string no `.env`.
+
+---
+
+# Jeito manual (Node.js + Neon)
+
 # Rodar o Start Smart (Node.js + Neon)
 
 1. Instale o Node.js 22 ou mais novo (nodejs.org).

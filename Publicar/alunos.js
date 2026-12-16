@@ -21,6 +21,10 @@ if (recurso !== 'ecossistema') {
 let versao = 0;
 function limparAudio() {
   conteudo.querySelector('audio')?.remove();
+  for (const ep of conteudo.querySelectorAll('.ep.tocando')) {
+    ep.classList.remove('tocando');
+    ep.querySelector('.ep-lb b').textContent = 'Ouvir episódio';
+  }
 }
 
 const caminho = arquivo => `/api/podcasts/${arquivo.split('/').map(encodeURIComponent).join('/')}`;
@@ -28,66 +32,141 @@ const enviar = (rota, corpo) => fetch(`/api/${rota}`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
 });
 
-function filtro(label, opcoes) {
-  const campo = document.createElement('label');
-  campo.textContent = label;
-  const select = document.createElement('select');
-  for (const [value, text] of opcoes) select.add(new Option(text, value));
-  campo.append(select);
-  return [campo, select];
+const NIVEIS = [['basico', 'Básico'], ['intermediario', 'Intermediário'], ['avancado', 'Avançado']];
+const SVG_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg>';
+
+function el(tag, classe, texto) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+function equalizador() {
+  const eq = el('span', 'lc-eq');
+  eq.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 5; i++) eq.append(document.createElement('i'));
+  return eq;
 }
 
 function catalogoPodcasts(catalogo) {
-  const [profLabel, profissao] = filtro('Área profissional', catalogo.map(c => [c.id, c.nome]));
-  const [nivelLabel, nivel] = filtro('Nível', [
-    ['basico', 'Básico'], ['intermediario', 'Intermediário'], ['avancado', 'Avançado'],
-  ]);
-  const filtros = document.createElement('div');
-  filtros.className = 'filtros';
-  filtros.append(profLabel, nivelLabel);
-  const ajuda = document.createElement('p');
-  ajuda.textContent = 'Diálogos em inglês com duas vozes sintetizadas e roteiro para acompanhar.';
-  const episodios = document.createElement('div');
-  conteudo.append(ajuda, filtros, episodios);
+  const chip = el('span', 'lc-chip', 'Podcast');
+  chip.prepend(equalizador());
+  document.querySelector('.phero').prepend(chip);
+
+  const ajuda = el('p', 'pod-intro', 'Diálogos em inglês com duas vozes sintetizadas e roteiro para acompanhar.');
+
+  const barra = el('div', 'pod-bar');
+  const campoArea = el('label', 'pod-f', 'Área profissional');
+  const profissao = document.createElement('select');
+  for (const c of catalogo) profissao.add(new Option(c.nome, c.id));
+  campoArea.append(profissao);
+
+  const campoNivel = el('div', 'pod-f');
+  const rotuloNivel = el('span', 'pod-lb', 'Nível');
+  rotuloNivel.id = 'rotulo-nivel';
+  const seg = el('div', 'seg');
+  seg.setAttribute('role', 'radiogroup');
+  seg.setAttribute('aria-labelledby', 'rotulo-nivel');
+  let nivel = NIVEIS[0][0];
+  const botoesNivel = NIVEIS.map(([valor, texto]) => {
+    const b = el('button', '', texto);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.dataset.valor = valor;
+    b.addEventListener('click', () => { nivel = valor; listar(); });
+    return b;
+  });
+  seg.append(...botoesNivel);
+  campoNivel.append(rotuloNivel, seg);
+  barra.append(campoArea, campoNivel);
+
+  const contagem = el('p', 'pod-count');
+  contagem.setAttribute('aria-live', 'polite');
+  const episodios = el('div', 'eps');
+  conteudo.append(ajuda, barra, contagem, episodios);
+
+  function episodio(item, i, nomeNivel) {
+    const ep = el('article', 'ep');
+    ep.style.setProperty('--i', Math.min(i, 8));
+
+    const topo = el('div', 'ep-hd');
+    topo.append(el('span', 'ep-n', String(i + 1).padStart(2, '0')), el('span', 'ep-nv', nomeNivel));
+
+    const titulo = el('h3', 'ep-t', item.titulo);
+
+    const ouvir = el('button', 'ep-play');
+    ouvir.type = 'button';
+    ouvir.setAttribute('aria-label', `Carregar áudio: ${item.titulo}`);
+    const icone = el('span', 'ep-ic');
+    icone.innerHTML = SVG_PLAY;
+    icone.append(equalizador());
+    const rotulo = el('span', 'ep-lb');
+    rotulo.append(el('b', '', 'Ouvir episódio'), el('small', '', 'Diálogo em inglês'));
+    ouvir.append(icone, rotulo);
+
+    const faixa = el('div', 'ep-au');
+    ouvir.addEventListener('click', () => {
+      limparAudio();
+      const player = document.createElement('audio');
+      player.controls = true;
+      player.preload = 'auto';
+      player.src = caminho(item.audio);
+      player.addEventListener('error', () => {
+        player.remove();
+        ep.classList.remove('tocando');
+        rotulo.querySelector('b').textContent = 'Ouvir episódio';
+        status.textContent = 'Não foi possível carregar o áudio.';
+      });
+      faixa.append(player);
+      ep.classList.add('tocando');
+      rotulo.querySelector('b').textContent = 'Tocando agora';
+      status.textContent = '';
+      player.play().catch(() => {});
+    });
+
+    const roteiro = el('details', 'ep-rot');
+    const resumo = el('summary', '', 'Roteiro em inglês');
+    const dialogo = el('div', 'ep-dlg');
+    const linhas = item.texto.split('\n\n');
+    const temIntro = /^welcome to start smart/i.test(linhas[0]);
+    let fala = 0;
+    for (const [n, linha] of linhas.entries()) {
+      if (n === 0 && temIntro) dialogo.append(el('p', 'intro', linha));
+      else dialogo.append(el('p', fala++ % 2 ? 'b' : 'a', linha));
+    }
+    roteiro.append(resumo, dialogo);
+
+    ep.append(topo, titulo, ouvir, faixa, roteiro);
+    return ep;
+  }
 
   function listar() {
     limparAudio();
     status.textContent = '';
-    episodios.replaceChildren();
-    const lista = catalogo.find(c => c.id === profissao.value).niveis[nivel.value];
-    for (const [i, item] of lista.entries()) {
-      const artigo = document.createElement('article');
-      const titulo = document.createElement('h3');
-      titulo.textContent = `${i + 1}. ${item.titulo}`;
-      const ouvir = document.createElement('button');
-      ouvir.textContent = 'Carregar áudio';
-      ouvir.setAttribute('aria-label', `Carregar áudio: ${item.titulo}`);
-      ouvir.addEventListener('click', () => {
-        limparAudio();
-        const player = document.createElement('audio');
-        player.controls = true;
-        player.src = caminho(item.audio);
-        player.addEventListener('error', () => { status.textContent = 'Não foi possível carregar o áudio.'; });
-        ouvir.after(player);
-        status.textContent = '';
-        player.focus();
-      });
-      const roteiro = document.createElement('details');
-      const resumo = document.createElement('summary');
-      resumo.textContent = 'Roteiro em inglês';
-      roteiro.append(resumo);
-      for (const linha of item.texto.split('\n\n')) {
-        const paragrafo = document.createElement('p');
-        paragrafo.textContent = linha;
-        roteiro.append(paragrafo);
-      }
-      artigo.append(titulo, ouvir, roteiro);
-      episodios.append(artigo);
+    for (const b of botoesNivel) {
+      const ativo = b.dataset.valor === nivel;
+      b.setAttribute('aria-checked', String(ativo));
+      b.tabIndex = ativo ? 0 : -1;
     }
+    const nomeNivel = NIVEIS.find(([v]) => v === nivel)[1];
+    const lista = catalogo.find(c => c.id === profissao.value).niveis[nivel];
+    contagem.textContent = lista.length
+      ? `${lista.length} ${lista.length === 1 ? 'episódio' : 'episódios'} · ${nomeNivel}`
+      : 'Ainda não há episódios para esta combinação.';
+    episodios.replaceChildren(...lista.map((item, i) => episodio(item, i, nomeNivel)));
   }
 
+  seg.addEventListener('keydown', event => {
+    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!passo) return;
+    event.preventDefault();
+    const atual = NIVEIS.findIndex(([v]) => v === nivel);
+    nivel = NIVEIS[(atual + passo + NIVEIS.length) % NIVEIS.length][0];
+    listar();
+    botoesNivel.find(b => b.dataset.valor === nivel).focus();
+  });
   profissao.addEventListener('change', listar);
-  nivel.addEventListener('change', listar);
   listar();
 }
 

@@ -1,0 +1,38 @@
+START SMART - COMO ABRIR O SITE (sem instalar nada antes)
+==========================================================
+
+Você não precisa ter nada instalado no computador. Basta ter internet.
+
+NO MAC
+  1. Dê dois cliques em  Iniciar-Mac.command
+     (se o Mac reclamar que o arquivo "não pode ser aberto", clique nele com o
+      botão direito, escolha "Abrir" e depois "Abrir" de novo. Só na 1ª vez.)
+
+NO WINDOWS
+  1. Dê dois cliques em  Iniciar-Windows.bat
+     (se aparecer "O Windows protegeu o computador", clique em
+      "Mais informações" e depois em "Executar assim mesmo". Só na 1ª vez.)
+
+O QUE ACONTECE
+  - Na primeira vez ele baixa e prepara tudo sozinho (leva 2 a 4 minutos).
+  - Pergunta o seu e-mail e o seu nome, para criar o seu acesso de administrador.
+  - Mostra a sua senha. ANOTE, ela só aparece essa vez.
+  - Liga o site e abre o navegador sozinho.
+  - Das próximas vezes abre em poucos segundos e não pergunta nada.
+
+ENDEREÇOS
+  Site            http://localhost:3000
+  Área do aluno   http://localhost:3000/alunos.html
+  Painel admin    http://localhost:3000/admin.html
+
+PARA DESLIGAR
+  Feche a janela preta, ou aperte Ctrl + C nela.
+
+ESQUECEU A SENHA DO ADMIN?
+  Dois cliques em  Nova-Senha-Mac.command  (Mac)  ou  Nova-Senha-Windows.bat  (Windows).
+
+OBSERVAÇÕES
+  - Os dados (alunos, senhas) ficam na pasta ".dados", só neste computador.
+  - O podcast dos alunos precisa da pasta "Podcasts_privados" ao lado destes
+    arquivos. Ela não vem do GitHub; peça para quem administra o projeto.
+  - Para publicar o site na internet, veja o arquivo INSTALAR.md.

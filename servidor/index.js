@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { db, prepararBanco, gerarHash, conferirSenha, novaSenha } from './banco.js';
+import { db, bancoLocal, prepararBanco, gerarHash, conferirSenha, novaSenha } from './banco.js';
 import { enviarEmail } from './email.js';
 import { teste } from './teste.js';
+import { caixa, aviso, erro as mostrarErro, negrito, cinza, verde, link } from './visual.js';
 
 const raiz = path.join(import.meta.dirname, '..');
 const producao = process.env.NODE_ENV === 'production';
@@ -264,4 +266,25 @@ app.use((erro, req, res, next) => {
 
 await prepararBanco();
 const porta = process.env.PORT || 3000;
-app.listen(porta, (erro) => erro ? console.error(erro.message) : console.log(`Start Smart em http://localhost:${porta}`));
+app.listen(porta, (falha) => {
+  if (falha) {
+    mostrarErro(falha.code === 'EADDRINUSE'
+      ? `A porta ${porta} já está em uso. Feche outra janela do Start Smart e tente de novo.`
+      : falha.message);
+    process.exit(1);
+  }
+  const url = `http://localhost:${porta}`;
+  caixa([
+    `${verde(negrito('✓ Start Smart está no ar!'))}`,
+    '',
+    `Site            ${link(url)}`,
+    `Área do aluno   ${link(url + '/alunos.html')}`,
+    `Painel admin    ${link(url + '/admin.html')}`,
+    '',
+    cinza(bancoLocal ? 'Banco de dados: local (pasta .dados)' : 'Banco de dados: Neon (nuvem)'),
+    cinza('Para desligar: pressione Ctrl+C ou feche esta janela.'),
+  ]);
+  if (!fs.existsSync(path.join(raiz, 'Podcasts_privados'))) {
+    aviso('A pasta Podcasts_privados não foi encontrada: o podcast dos alunos ficará vazio.\n');
+  }
+});

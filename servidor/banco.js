@@ -1,14 +1,34 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
 
-if (!process.env.DATABASE_URL) {
+// Com DATABASE_URL usa o Postgres da nuvem (Neon). Sem ela, usa um banco local
+// automático na pasta .dados, que não precisa de instalação (só para testes locais).
+export const bancoLocal = !process.env.DATABASE_URL;
+if (bancoLocal && process.env.NODE_ENV === 'production') {
   console.error('Falta DATABASE_URL. Copie .env.example para .env e preencha.');
   process.exit(1);
 }
 
-export const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-db.on('error', erro => console.error('Banco:', erro.message));
+async function abrirBancoLocal() {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const pasta = path.join(import.meta.dirname, '..', '.dados');
+  fs.mkdirSync(pasta, { recursive: true });
+  const local = new PGlite(path.join(pasta, 'banco'));
+  await local.waitReady;
+  return {
+    async query(texto, params) {
+      const r = params?.length ? await local.query(texto, params) : (await local.exec(texto)).at(-1);
+      return { rows: r?.rows ?? [], rowCount: r?.affectedRows ?? 0 };
+    },
+    end: () => local.close(),
+  };
+}
+
+export const db = bancoLocal ? await abrirBancoLocal() : new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+db.on?.('error', erro => console.error('Banco:', erro.message));
 
 export async function prepararBanco() {
   await db.query(`

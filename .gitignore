@@ -4,3 +4,5 @@ acesso.sql
 .env
 node_modules/
 privado/config.php
+.dados/
+.node/
