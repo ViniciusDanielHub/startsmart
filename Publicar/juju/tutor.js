@@ -5,6 +5,7 @@ import { writtenInPortuguese } from "./idioma.js";
 import { setupVoice } from "./voz.js";
 import { bestVoice } from "./voz-escolha.js";
 import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
+import { MODELS, LIGHT, indicePadrao } from "./modelo.js";
 
 const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
 Student level: {level}.
@@ -34,9 +35,7 @@ const clean = (text) => text
 
 const HISTORY = 8;
 
-// Do melhor ao mais leve; o último é uma reserva de outra família. Os nomes não aparecem para o aluno.
-const MODELS = ["qwen3.5-4b", "qwen3.5-2b", "qwen3.5-0.8b", "llama-3.2-1b"];
-const LIGHT = 2; // posição do mais leve
+// A lista de modelos e a escolha inicial ficam em modelo.js (a pré-carga usa a mesma).
 const MAX_DOWNLOAD = 15 * 60; // segundos: acima disso, troca por um modelo menor
 const LOAD_TIMEOUT = 5 * 60_000; // sem nenhum sinal durante o carregamento
 const REPLY_TIMEOUT = 2 * 60_000; // sem nenhuma palavra durante a resposta
@@ -478,9 +477,8 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // Escolhe sempre o melhor modelo que cabe no espaço livre. Falhas e downloads demorados são tratados depois.
 async function choose() {
-  // Em celular, o modelo maior costuma fechar a aba, e a página não consegue se recuperar.
-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return LIGHT;
-  return 1; // usa o 2B: carrega bem mais rápido que o 4B
+  // Celular: modelo leve (o maior costuma fechar a aba). Computador: o 2B, que carrega bem mais rápido que o 4B.
+  return indicePadrao();
   const cached = MODELS.indexOf(recall("cached"));
   // Sem internet, só dá para usar o que já foi baixado.
   if (cached >= 0) return cached; // modelo já salvo: usa direto
@@ -736,7 +734,7 @@ class EnglishTutor extends HTMLElement {
     if (!navigator.gpu) {
       this.fail("Este navegador não consegue rodar a IA. Abra no Chrome ou Edge atualizado, de preferência em um computador.");
       this.$(".start").disabled = true;
-    }
+    } else this.warm();
   }
 
   disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); stopKokoro(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
@@ -818,10 +816,22 @@ class EnglishTutor extends HTMLElement {
     if (this.loaded) return this.show("chat");
     this.loading(true);
     if (this.choice.lang === "en") this.startGrammar(); // o Harper só confere inglês
+    // Já está carregando em segundo plano: só acompanha, sem recomeçar. Ao ficar pronta, abre o chat.
+    if (this.warming) { this.warming = false; return; }
     this.$("progress").removeAttribute("value");
     this.$(".status").textContent = "Preparando o professor…";
     navigator.storage?.persist?.(); // ajuda o modelo baixado a ficar no cache
     if (await this.pick()) this.spawn();
+  }
+
+  // Começa a carregar o modelo assim que a página da Juju abre, enquanto o aluno escolhe idioma e nível.
+  // Se der qualquer problema, fica quieta: o botão de começar faz o carregamento normal.
+  warm() {
+    if (this.loaded || this.worker) return;
+    this.warming = true;
+    navigator.storage?.persist?.();
+    if (this.choice.lang === "en") this.startGrammar();
+    this.pick().then((ok) => { if (ok) this.spawn(); });
   }
 
   // Monta a fila: o escolhido, os mais leves e, por último, os melhores.
@@ -911,6 +921,7 @@ class EnglishTutor extends HTMLElement {
   }
 
   giveUp(error) {
+    if (this.warming) { this.warming = false; this.run = (this.run || 0) + 1; return; } // aquecimento falhou: sem aviso, o botão tenta de novo
     if (this.pending) this.abort(explain(error));
     else this.fail(explain(error));
   }
@@ -929,6 +940,7 @@ class EnglishTutor extends HTMLElement {
   }
 
   fail(message) {
+    this.warming = false;
     this.run = (this.run || 0) + 1;
     this.kill();
     this.pending = null;
@@ -1327,6 +1339,7 @@ class EnglishTutor extends HTMLElement {
       clearTimeout(this.timer);
       this.loaded = true;
       if (!this.memory) remember("cached", MODELS[this.step]);
+      if (this.warming) { this.warming = false; return; } // pronta antes do aluno começar: ele abre o chat na hora
       if (this.pending) { this.wait(); return this.ask(); }
       this.loading(false);
       this.show("chat");

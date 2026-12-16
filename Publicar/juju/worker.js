@@ -47,7 +47,8 @@ function cacheInMemory() {
   return () => stores.clear(); // libera a memória depois de carregar
 }
 
-async function load(name, discard, memory) {
+// prefetch: só baixa para o cache do navegador e para antes de carregar na placa de vídeo.
+async function load(name, discard, memory, prefetch) {
   const { CreateMLCEngine, deleteModelAllInfoInCache } = await import(WEBLLM);
   const variant = (await hasF16()) ? "q4f16_1" : "q4f32_1";
   const fullId = (key) => `${MODELS[key]}-${variant}-MLC`;
@@ -58,10 +59,16 @@ async function load(name, discard, memory) {
   // A biblioteca conta de 0 a 100% duas vezes (baixar e preparar). Aqui vira uma barra só, que não volta.
   let downloaded = false;
   let shown = 0;
+  let signaled = false;
   const engine = await CreateMLCEngine(modelId, {
     initProgressCallback: (p) => {
       const loading = p.text.startsWith("Loading model");
       if (p.text.startsWith("Fetching")) downloaded = true;
+      // Tudo já está no cache (baixado agora ou antes): quem pediu só o download pode encerrar o worker.
+      if (prefetch && loading) {
+        if (!signaled) { signaled = true; postMessage({ type: "cached" }); }
+        return;
+      }
       const percent = loading ? (downloaded ? 90 + p.progress * 10 : p.progress * 100) : p.progress * 90;
       shown = Math.max(shown, percent);
       progress(`${loading ? "Preparando" : "Baixando"} o professor: ${Math.round(shown)}%`, shown);
@@ -85,6 +92,11 @@ async function load(name, discard, memory) {
 addEventListener("message", async ({ data }) => {
   try {
     if (data.type === "stop") return stop();
+    if (data.type === "prefetch") {
+      if (!MODELS[data.model]) throw new Error(`Modelo desconhecido: ${data.model}`);
+      await load(data.model, undefined, false, true);
+      postMessage({ type: "cached" });
+    }
     if (data.type === "load") {
       if (!MODELS[data.model]) throw new Error(`Modelo desconhecido: ${data.model}`);
       generate = await load(data.model, data.discard, data.memory);
