@@ -465,6 +465,7 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 async function choose() {
   // Em celular, o modelo maior costuma fechar a aba, e a página não consegue se recuperar.
   if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return LIGHT;
+  return 1; // usa o 2B: carrega bem mais rápido que o 4B
   const cached = MODELS.indexOf(recall("cached"));
   // Sem internet, só dá para usar o que já foi baixado.
   if (cached >= 0) return cached; // modelo já salvo: usa direto
