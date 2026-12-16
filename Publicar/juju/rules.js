@@ -34,6 +34,45 @@ const START = "(^|[.!?]\\s+)"; // começo de frase
 
 const PASSADO = "Ação no passado pede o verbo no passado.";
 
+// ---------- ortografia: erros de escrita mais comuns ----------
+// O Harper só aceita correção de palavra com 5+ letras e distância 1 (veja grammar.js).
+// Esta tabela cobre o que ele descarta: palavras curtas, trocas de letras e cognatos em português.
+// Só entram formas que NÃO são palavras do inglês, para nunca corrigir algo certo.
+const SPELLING = {
+  // trocas de letras e erros de digitação em palavras curtas
+  teh: "the", hte: "the", adn: "and", taht: "that", waht: "what", jsut: "just", wich: "which", whihc: "which",
+  thier: "their", theyre: "they're", thats: "that's", whats: "what's",
+  // contrações sem apóstrofo (só as que não são palavras do inglês)
+  dont: "don't", doesnt: "doesn't", didnt: "didn't", isnt: "isn't", wasnt: "wasn't", arent: "aren't",
+  couldnt: "couldn't", wouldnt: "wouldn't", shouldnt: "shouldn't", havent: "haven't", hasnt: "hasn't",
+  // erros comuns de brasileiros
+  becouse: "because", becuase: "because", becose: "because",
+  freind: "friend", frend: "friend", freinds: "friends", frends: "friends",
+  realy: "really", relly: "really", diferent: "different", diferrent: "different", diffrent: "different",
+  importent: "important", importan: "important", intresting: "interesting", interesing: "interesting", intersting: "interesting",
+  alot: "a lot", definately: "definitely", definitly: "definitely", recieve: "receive", beleive: "believe",
+  tomorow: "tomorrow", tommorow: "tomorrow", tommorrow: "tomorrow", togheter: "together", togather: "together",
+  writting: "writing", begining: "beginning", comming: "coming", runing: "running", geting: "getting", swiming: "swimming",
+  enviroment: "environment", goverment: "government", adress: "address", excelent: "excellent", necesary: "necessary",
+  occured: "occurred", untill: "until", peaple: "people", poeple: "people", famly: "family", beautifull: "beautiful",
+  sucess: "success", sucessful: "successful", probaly: "probably", prefered: "preferred", seperate: "separate",
+  accomodate: "accommodate", recomend: "recommend", nowdays: "nowadays", unfortunatly: "unfortunately",
+  finaly: "finally", usualy: "usually", actualy: "actually", especialy: "especially", wensday: "Wednesday", wendsday: "Wednesday",
+  // palavras em português escritas no meio da frase em inglês
+  importante: "important", diferente: "different", interessante: "interesting", inteligente: "intelligent",
+  restaurante: "restaurant", exemplo: "example", familia: "family", "família": "family",
+  possivel: "possible", "possível": "possible", necessario: "necessary", "necessário": "necessary", "difícil": "difficult", dificil: "difficult",
+};
+
+const SPELLING_WORDS = new RegExp(`(?<![\\p{L}'])(${Object.keys(SPELLING).join("|")})(?![\\p{L}'])`, "giu");
+
+// Mantém a caixa da palavra original: Teh -> The, WICH -> WHICH.
+function keepCase(original, fixed) {
+  if (original.length > 1 && original === original.toUpperCase()) return fixed.toUpperCase();
+  if (original[0] === original[0].toUpperCase()) return fixed[0].toUpperCase() + fixed.slice(1);
+  return fixed;
+}
+
 export const RULES = [
   // ---------- "ter" em português, "to be" em inglês ----------
   rule(`\\bI have (\\d+) years(?: old)?${END}`, "I am $1 years old", 'Em inglês, a idade usa o verbo "to be": I am 25 years old.'),
@@ -170,6 +209,13 @@ export const RULES = [
 export function applyRules(text) {
   let fixed = text.replace(/’/g, "'");
   const reasons = [];
+  // Ortografia primeiro, para as regras de gramática já verem as palavras certas.
+  fixed = fixed.replace(SPELLING_WORDS, (word) => {
+    const right = keepCase(word, SPELLING[word.toLowerCase()]);
+    const reason = `Escreva "${right}", não "${word}".`;
+    if (!reasons.includes(reason)) reasons.push(reason);
+    return right;
+  });
   for (const [pattern, replacement, reason] of RULES) {
     const next = fixed.replace(pattern, replacement);
     if (next !== fixed && !reasons.includes(reason)) reasons.push(reason);
