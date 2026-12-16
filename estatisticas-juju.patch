@@ -1,0 +1,414 @@
+diff --git a/Admin/admin.html b/Admin/admin.html
+index 33e63e8..c048619 100644
+--- a/Admin/admin.html
++++ b/Admin/admin.html
+@@ -114,6 +114,7 @@ dialog h2{margin-bottom:1rem}
+ <nav aria-label="Seções">
+ <button type="button" data-tela="alunos" aria-current="page">Alunos</button>
+ <button type="button" data-tela="links">Links</button>
++<button type="button" data-tela="regras">Regras</button>
+ <button type="button" data-tela="conta">Minha conta</button>
+ </nav>
+ <div class="rodape">
+@@ -156,6 +157,12 @@ dialog h2{margin-bottom:1rem}
+ </div>
+ </section>
+ 
++<section class="tela" id="tela-regras" hidden>
++<div><h1>Regras da Juju</h1><p class="suave" id="regras-total"></p></div>
++<div class="cartao"><h2>Regras fixas mais acionadas</h2><ul class="lista" id="regras-fixas"></ul></div>
++<div class="cartao"><h2>O que as regras fixas não pegaram</h2><p class="suave">Códigos do LanguageTool. Os mais frequentes são candidatos a regra nova.</p><ul class="lista" id="regras-faltando"></ul></div>
++</section>
++
+ <section class="tela" id="tela-conta" hidden>
+ <div><h1>Minha conta</h1><p class="suave" id="eu"></p></div>
+ <form id="trocar" class="cartao">
+diff --git a/Admin/admin.js b/Admin/admin.js
+index 81fa1fd..260cff3 100644
+--- a/Admin/admin.js
++++ b/Admin/admin.js
+@@ -159,6 +159,17 @@ async function carregarLinks() {
+   $('#links').replaceChildren(...(itens.length ? itens : [el('li', 'vazio', 'Nenhum link cadastrado.')]));
+ }
+ 
++async function carregarRegras() {
++  const dados = await api('admin/estatisticas');
++  const frases = dados.filter(d => d.origem === 'frases').reduce((soma, d) => soma + d.total, 0);
++  $('#regras-total').textContent = `${frases} frases de alunos que aceitaram enviar estatísticas anônimas.`;
++  for (const [seletor, origem] of [['#regras-fixas', 'fixa'], ['#regras-faltando', 'languagetool']]) {
++    const itens = dados.filter(d => d.origem === origem).slice(0, 30).map(d =>
++      linha(null, d.nome, el('span', 'suave', `${d.total} vez(es)`), el('span', 'selo secao', d.lang), []));
++    $(seletor).replaceChildren(...(itens.length ? itens : [el('li', 'vazio', 'Ainda sem dados.')]));
++  }
++}
++
+ async function iniciar() {
+   let eu;
+   try { eu = await api('eu'); } catch { eu = null; }
+@@ -167,7 +178,7 @@ async function iniciar() {
+   $('#painel').hidden = !admin;
+   if (!admin) { location.reload(); return; }
+   $('#eu').textContent = `${eu.nome} · ${eu.email}`;
+-  await Promise.all([carregarAlunos(), carregarLinks()]);
++  await Promise.all([carregarAlunos(), carregarLinks(), carregarRegras()]);
+ }
+ 
+ function enviar(seletor, acao) {
+diff --git a/Publicar/juju/local.js b/Publicar/juju/local.js
+new file mode 100644
+index 0000000..047378b
+--- /dev/null
++++ b/Publicar/juju/local.js
+@@ -0,0 +1,57 @@
++// Regras fixas de espanhol, francês e italiano: só o que é erro em quase qualquer contexto.
++const rx = (source) => new RegExp(`(?<![\\p{L}'’])(?:${source})(?![\\p{L}])`, "giu");
++const AGE = "O verbo da idade é \"ter\".";
++const VERB = "O verbo precisa combinar com o sujeito.";
++const PREP = "A preposição se junta com o artigo.";
++const TWICE = "Essa palavra já indica comparação ou intensidade.";
++const GENDER = "Essa palavra tem outro gênero nesse idioma.";
++const LIKE = "Com coisas no plural, o verbo \"gostar\" também vai para o plural.";
++const pairs = (subject, table) => Object.entries(table).map(([wrong, right]) => [rx(`${subject} ${wrong}`), `${subject} ${right}`, VERB]);
++export const LOCAL = {
++  es: [
++    [rx("(?:soy|estoy con) (\\d+|diez|quince|veint\\p{L}+|treinta|cuarenta|cincuenta)( años)"), "tengo $1$2", AGE],
++    ...pairs("yo", { tiene: "tengo", tienes: "tengo", es: "soy", eres: "soy", va: "voy", quiere: "quiero", puede: "puedo", hace: "hago", vive: "vivo" }),
++    ...pairs("tú", { tiene: "tienes", es: "eres", va: "vas", quiere: "quieres" }),
++    [rx("yo gusto (?:de )?(?=(?:el|la) )"), "me gusta ", "Em espanhol, \"gostar\" se diz com \"me gusta\"."],
++    [rx("me gusta (los|las)"), "me gustan $1", LIKE],
++    [rx("a el"), "al", PREP], [rx("de el"), "del", PREP],
++    [rx("más (mejor|peor)"), "$1", TWICE], [rx("muy mucho"), "muchísimo", TWICE],
++    [rx("la (problema|viaje|árbol|color)"), "el $1", GENDER], [rx("el (leche|sal|nariz|sangre)"), "la $1", GENDER],
++    [rx("(voy|vas|va|fui|vamos) en el"), "$1 al", "Com o verbo \"ir\", usa-se \"a\"."],
++  ],
++  fr: [
++    [rx("je suis (\\d+|dix|quinze|vingt|trente|quarante|cinquante)( ans)"), "j'ai $1$2", AGE],
++    [rx("je suis (faim|soif|peur|sommeil)"), "j'ai $1", "Em francês se diz \"ter fome\", \"ter sede\"."],
++    [rx("je (?:ai|a)"), "j'ai", "\"Je\" se junta com o verbo que começa com vogal."],
++    [rx("je (aime|adore|habite|étudie)"), "j'$1", "\"Je\" vira \"j'\" antes de vogal."],
++    ...pairs("je", { es: "suis", vas: "vais", veut: "veux", peut: "peux" }),
++    ...pairs("tu", { a: "as", est: "es", va: "vas", veut: "veux" }),
++    [rx("à le (cinéma|parc|restaurant|travail|marché)"), "au $1", PREP], [rx("de le (cinéma|parc|restaurant|travail|marché)"), "du $1", PREP],
++    [rx("à la (cinéma|parc|restaurant)"), "au $1", GENDER],
++    [rx("plus meilleur"), "meilleur", TWICE], [rx("très beaucoup"), "beaucoup", TWICE],
++  ],
++  it: [
++    [rx("(?:sono|tengo) (\\d+|dieci|quindici|vent\\p{L}+|trent\\p{L}+|quarant\\p{L}+)( anni)"), "ho $1$2", AGE],
++    [rx("sono (fame|sete|sonno)"), "ho $1", "Em italiano se diz \"ter fome\", \"ter sede\"."],
++    ...pairs("io", { ha: "ho", hai: "ho", è: "sono", sei: "sono", va: "vado", vuole: "voglio", può: "posso", fa: "faccio" }),
++    ...pairs("tu", { ha: "hai", è: "sei", va: "vai", vuole: "vuoi" }),
++    [rx("mi piace (i|le|gli)"), "mi piacciono $1", LIKE],
++    [rx("a il"), "al", PREP], [rx("di il"), "del", PREP], [rx("in il"), "nel", PREP],
++    [rx("più (migliore|peggiore)"), "$1", TWICE], [rx("molto (buonissimo|bellissimo)"), "$1", TWICE],
++    [rx("la (problema|programma)"), "il $1", GENDER],
++  ],
++};
++export function applyLocal(text, lang) {
++  const reasons = new Set();
++  const ids = new Set();
++  let fixed = text;
++  for (const [pattern, replacement, reason] of LOCAL[lang] ?? []) {
++    fixed = fixed.replace(pattern, (match, ...groups) => {
++      const out = replacement.replace(/\$(\d)/g, (_, n) => groups[n - 1]);
++      reasons.add(reason);
++      ids.add(pattern.source);
++      return match[0] === match[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out;
++    });
++  }
++  return { fixed, reasons: [...reasons], ids: [...ids] };
++}
+diff --git a/Publicar/juju/rules.js b/Publicar/juju/rules.js
+index e852cea..5d604c5 100644
+--- a/Publicar/juju/rules.js
++++ b/Publicar/juju/rules.js
+@@ -38,7 +38,7 @@ const PASSADO = "Ação no passado pede o verbo no passado.";
+ // O Harper só aceita correção de palavra com 5+ letras e distância 1 (veja grammar.js).
+ // Esta tabela cobre o que ele descarta: palavras curtas, trocas de letras e cognatos em português.
+ // Só entram formas que NÃO são palavras do inglês, para nunca corrigir algo certo.
+-const SPELLING = {
++export const SPELLING = {
+   // trocas de letras e erros de digitação em palavras curtas
+   teh: "the", hte: "the", adn: "and", taht: "that", waht: "what", jsut: "just", wich: "which", whihc: "which",
+   thier: "their", theyre: "they're", thats: "that's", whats: "what's",
+@@ -209,17 +209,22 @@ export const RULES = [
+ export function applyRules(text) {
+   let fixed = text.replace(/’/g, "'");
+   const reasons = [];
++  const ids = new Set(); // identifica as regras acionadas, sem nada da frase
+   // Ortografia primeiro, para as regras de gramática já verem as palavras certas.
+   fixed = fixed.replace(SPELLING_WORDS, (word) => {
+     const right = keepCase(word, SPELLING[word.toLowerCase()]);
+     const reason = `Escreva "${right}", não "${word}".`;
+     if (!reasons.includes(reason)) reasons.push(reason);
++    ids.add(`orto:${word.toLowerCase()}`);
+     return right;
+   });
+   for (const [pattern, replacement, reason] of RULES) {
+     const next = fixed.replace(pattern, replacement);
+-    if (next !== fixed && !reasons.includes(reason)) reasons.push(reason);
++    if (next !== fixed) {
++      ids.add(pattern.source);
++      if (!reasons.includes(reason)) reasons.push(reason);
++    }
+     fixed = next;
+   }
+-  return { fixed, reasons };
++  return { fixed, reasons, ids: [...ids] };
+ }
+diff --git a/Publicar/juju/tutor.js b/Publicar/juju/tutor.js
+index 0382ef4..52aa81c 100644
+--- a/Publicar/juju/tutor.js
++++ b/Publicar/juju/tutor.js
+@@ -1,5 +1,6 @@
+ // Componente <english-tutor>: funciona em HTML puro, WordPress, React, Vue etc.
+ import { applyRules } from "./rules.js";
++import { applyLocal } from "./local.js";
+ import { writtenInPortuguese } from "./idioma.js";
+ 
+ const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
+@@ -388,6 +389,7 @@ header h2::before{background:url("img/juju-avatar.webp") center/cover}
+ .tips{display:grid;width:100%;padding:12px 14px;border-radius:12px;background:var(--bg)}
+ .tips p{grid-area:1/1;opacity:0}.tips p:first-child{opacity:1}
+ .once{font-size:13px;color:var(--muted)}
++.consent{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+ .loading .cancel{border:0;background:none;box-shadow:none;color:var(--muted);text-decoration:underline}
+ @media (prefers-reduced-motion:no-preference){
+   .face{animation:bob 1.6s ease-in-out infinite alternate}
+@@ -435,7 +437,8 @@ const TEMPLATE = `
+       <button type="button" class="cancel">Cancelar</button>
+     </div>
+     <p class="note">Gratuito. Na primeira vez o download é grande, então use Wi-Fi e um computador. Em janela anônima ou com pouco espaço, ele se repete a cada visita.</p>
+-    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao servidor do Start Smart para correção com o <a href="https://languagetool.org" target="_blank">LanguageTool</a>. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome.</p>
++    <p class="note">Privacidade: a conversa e o caderno ficam neste navegador, mas cada frase que você escreve é enviada ao servidor do Start Smart para correção com o <a href="https://languagetool.org" target="_blank">LanguageTool</a>. Se você usar o microfone, o navegador pode enviar o áudio a um serviço externo, como o do Google no Chrome. Se você marcar a opção abaixo, o servidor também conta, de forma anônima, quais regras de correção foram acionadas: sem a frase, sem seu nome ou conta, agrupado por mês.</p>
++    <label class="note consent"><input type="checkbox" class="stats"> Quero ajudar a melhorar a Juju enviando estatísticas anônimas das correções (opcional).</label>
+     <button type="button" class="open-notes"></button>
+   </div>
+ </section>
+@@ -563,73 +566,17 @@ const fixedReply = (text) => {
+   return FIXED.find(([pattern]) => pattern.test(plain))?.slice(1);
+ };
+ 
+-// Regras fixas de espanhol, francês e italiano: só o que é erro em quase qualquer contexto.
+-const rx = (source) => new RegExp(`(?<![\\p{L}'’])(?:${source})(?![\\p{L}])`, "giu");
+-const AGE = "O verbo da idade é \"ter\".";
+-const VERB = "O verbo precisa combinar com o sujeito.";
+-const PREP = "A preposição se junta com o artigo.";
+-const TWICE = "Essa palavra já indica comparação ou intensidade.";
+-const GENDER = "Essa palavra tem outro gênero nesse idioma.";
+-const LIKE = "Com coisas no plural, o verbo \"gostar\" também vai para o plural.";
+-const pairs = (subject, table) => Object.entries(table).map(([wrong, right]) => [rx(`${subject} ${wrong}`), `${subject} ${right}`, VERB]);
+-const LOCAL = {
+-  es: [
+-    [rx("(?:soy|estoy con) (\\d+|diez|quince|veint\\p{L}+|treinta|cuarenta|cincuenta)( años)"), "tengo $1$2", AGE],
+-    ...pairs("yo", { tiene: "tengo", tienes: "tengo", es: "soy", eres: "soy", va: "voy", quiere: "quiero", puede: "puedo", hace: "hago", vive: "vivo" }),
+-    ...pairs("tú", { tiene: "tienes", es: "eres", va: "vas", quiere: "quieres" }),
+-    [rx("yo gusto (?:de )?(?=(?:el|la) )"), "me gusta ", "Em espanhol, \"gostar\" se diz com \"me gusta\"."],
+-    [rx("me gusta (los|las)"), "me gustan $1", LIKE],
+-    [rx("a el"), "al", PREP], [rx("de el"), "del", PREP],
+-    [rx("más (mejor|peor)"), "$1", TWICE], [rx("muy mucho"), "muchísimo", TWICE],
+-    [rx("la (problema|viaje|árbol|color)"), "el $1", GENDER], [rx("el (leche|sal|nariz|sangre)"), "la $1", GENDER],
+-    [rx("(voy|vas|va|fui|vamos) en el"), "$1 al", "Com o verbo \"ir\", usa-se \"a\"."],
+-  ],
+-  fr: [
+-    [rx("je suis (\\d+|dix|quinze|vingt|trente|quarante|cinquante)( ans)"), "j'ai $1$2", AGE],
+-    [rx("je suis (faim|soif|peur|sommeil)"), "j'ai $1", "Em francês se diz \"ter fome\", \"ter sede\"."],
+-    [rx("je (?:ai|a)"), "j'ai", "\"Je\" se junta com o verbo que começa com vogal."],
+-    [rx("je (aime|adore|habite|étudie)"), "j'$1", "\"Je\" vira \"j'\" antes de vogal."],
+-    ...pairs("je", { es: "suis", vas: "vais", veut: "veux", peut: "peux" }),
+-    ...pairs("tu", { a: "as", est: "es", va: "vas", veut: "veux" }),
+-    [rx("à le (cinéma|parc|restaurant|travail|marché)"), "au $1", PREP], [rx("de le (cinéma|parc|restaurant|travail|marché)"), "du $1", PREP],
+-    [rx("à la (cinéma|parc|restaurant)"), "au $1", GENDER],
+-    [rx("plus meilleur"), "meilleur", TWICE], [rx("très beaucoup"), "beaucoup", TWICE],
+-  ],
+-  it: [
+-    [rx("(?:sono|tengo) (\\d+|dieci|quindici|vent\\p{L}+|trent\\p{L}+|quarant\\p{L}+)( anni)"), "ho $1$2", AGE],
+-    [rx("sono (fame|sete|sonno)"), "ho $1", "Em italiano se diz \"ter fome\", \"ter sede\"."],
+-    ...pairs("io", { ha: "ho", hai: "ho", è: "sono", sei: "sono", va: "vado", vuole: "voglio", può: "posso", fa: "faccio" }),
+-    ...pairs("tu", { ha: "hai", è: "sei", va: "vai", vuole: "vuoi" }),
+-    [rx("mi piace (i|le|gli)"), "mi piacciono $1", LIKE],
+-    [rx("a il"), "al", PREP], [rx("di il"), "del", PREP], [rx("in il"), "nel", PREP],
+-    [rx("più (migliore|peggiore)"), "$1", TWICE], [rx("molto (buonissimo|bellissimo)"), "$1", TWICE],
+-    [rx("la (problema|programma)"), "il $1", GENDER],
+-  ],
+-};
+-function applyLocal(text, lang) {
+-  const reasons = new Set();
+-  let fixed = text;
+-  for (const [pattern, replacement, reason] of LOCAL[lang] ?? []) {
+-    fixed = fixed.replace(pattern, (match, ...groups) => {
+-      const out = replacement.replace(/\$(\d)/g, (_, n) => groups[n - 1]);
+-      reasons.add(reason);
+-      return match[0] === match[0].toUpperCase() ? out[0].toUpperCase() + out.slice(1) : out;
+-    });
+-  }
+-  return { fixed, reasons: [...reasons] };
+-}
+-
+ // LanguageTool no servidor do Start Smart. Se falhar ou demorar, a frase segue como estava.
+ let languageToolPause = 0; // depois de uma recusa, espera antes de tentar de novo
+ 
+-async function languageTool(text, lang) {
++async function languageTool(text, lang, stats) {
+   const out = { fixed: text, reasons: [], unavailable: false };
+   if (Date.now() < languageToolPause) return { ...out, unavailable: true };
+   try {
+     const response = await fetch("/api/corrigir", {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+-      body: JSON.stringify({ text, lang }),
++      body: JSON.stringify({ text, lang, ...stats }), // stats só existe com consentimento
+       signal: AbortSignal.timeout(GRAMMAR_TIMEOUT),
+     });
+     if (response.status === 429 || response.status === 503) {
+@@ -764,6 +711,9 @@ class EnglishTutor extends HTMLElement {
+     };
+ 
+     this.$(".start").onclick = () => this.start();
++    const stats = this.$(".stats"); // desmarcado por padrão; desmarcar para o envio na hora
++    stats.checked = recall("stats") === "sim";
++    stats.onchange = () => remember("stats", stats.checked ? "sim" : "nao");
+     this.$(".cancel").onclick = () => this.fail("");
+     this.$(".back").onclick = () => this.show("setup");
+     this.$(".reset").onclick = () => this.reset();
+@@ -1306,7 +1256,11 @@ class EnglishTutor extends HTMLElement {
+     const lang = this.choice.lang;
+     if (message.label || writtenInPortuguese(message.content, lang)) return;
+     return this.harper(message.content, lang).then(async (local) => {
+-      const remote = await languageTool(local.fixed, lang);
++      // Só com consentimento: vão os identificadores das regras, nunca a frase em si.
++      const stats = recall("stats") === "sim"
++        ? { contar: true, regras: (lang === "en" ? applyRules : applyLocal)(message.content, lang).ids }
++        : undefined;
++      const remote = await languageTool(local.fixed, lang, stats);
+       this.correctorNotice(remote.unavailable);
+       const reasons = [...local.reasons, ...remote.reasons];
+       if (!reasons.length) return;
+diff --git a/servidor/banco.js b/servidor/banco.js
+index 4003ff6..ab0fe05 100644
+--- a/servidor/banco.js
++++ b/servidor/banco.js
+@@ -52,6 +52,14 @@ export async function prepararBanco() {
+       titulo TEXT NOT NULL,
+       url TEXT NOT NULL
+     );
++    CREATE TABLE IF NOT EXISTS ss_regras_uso (
++      mes TEXT NOT NULL,
++      lang TEXT NOT NULL,
++      origem TEXT NOT NULL,
++      regra TEXT NOT NULL,
++      total INTEGER NOT NULL DEFAULT 1,
++      PRIMARY KEY (mes, lang, origem, regra)
++    );
+   `);
+ }
+ 
+diff --git a/servidor/corrigir.js b/servidor/corrigir.js
+index 77db56d..5656be4 100644
+--- a/servidor/corrigir.js
++++ b/servidor/corrigir.js
+@@ -1,4 +1,6 @@
+ // Correção com o nosso próprio LanguageTool: o texto do aluno não vai para terceiros.
++import { contarRegras, contarLanguageTool } from './estatisticas.js';
++
+ const BASE = (process.env.LANGUAGETOOL_URL || 'http://localhost:8010').replace(/\/+$/, '');
+ const IDIOMAS = { en: 'en-US', es: 'es', fr: 'fr', it: 'it' };
+ const POR_MINUTO = 30; // por aluno, para um só não ocupar o servidor
+@@ -9,7 +11,7 @@ let ultimoAviso = 0;
+ const recusar = (res, status, segundos) => res.set('Retry-After', String(segundos)).status(status).json({ ok: false });
+ 
+ export async function corrigir(req, res) {
+-  const { text, lang } = req.body ?? {};
++  const { text, lang, contar, regras } = req.body ?? {};
+   if (typeof text !== 'string' || !text.trim() || text.length > 2000 || !Object.hasOwn(IDIOMAS, lang)) {
+     return res.status(422).json({ ok: false });
+   }
+@@ -18,6 +20,9 @@ export async function corrigir(req, res) {
+   const recentes = (usos.get(req.usuario.id) ?? []).filter(t => t > agora - 60000);
+   if (recentes.length >= POR_MINUTO) return recusar(res, 429, Math.ceil((recentes[0] + 60000 - agora) / 1000));
+   usos.set(req.usuario.id, [...recentes, agora]);
++  // Falha na contagem nunca atrapalha a correção.
++  const tentar = promessa => promessa.catch(erro => console.warn(`Estatísticas: ${erro.message}`));
++  if (contar === true) await tentar(contarRegras(lang, regras));
+   if (agora < pausaAte) return recusar(res, 429, Math.ceil((pausaAte - agora) / 1000));
+ 
+   try {
+@@ -35,6 +40,7 @@ export async function corrigir(req, res) {
+     }
+     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+     const { matches } = await resposta.json();
++    if (contar === true) await tentar(contarLanguageTool(lang, matches));
+     res.json({ matches });
+   } catch (erro) {
+     // Avisa no terminal no máximo uma vez por minuto, sem registrar o texto do aluno.
+diff --git a/servidor/estatisticas.js b/servidor/estatisticas.js
+new file mode 100644
+index 0000000..8d9cf5f
+--- /dev/null
++++ b/servidor/estatisticas.js
+@@ -0,0 +1,45 @@
++// Contagem anônima das regras de correção, só de quem consentiu.
++// Guarda apenas mês, idioma, origem, regra e total: nunca a frase, o aluno ou o horário.
++import { db } from './banco.js';
++import { RULES, SPELLING } from '../Publicar/juju/rules.js';
++import { LOCAL } from '../Publicar/juju/local.js';
++
++// Lista fechada: o que o navegador mandar e não for uma regra conhecida é descartado.
++const NOMES = {
++  en: new Map([
++    ...RULES.map(([padrao, , motivo]) => [padrao.source, motivo]),
++    ...Object.entries(SPELLING).map(([errado, certo]) => [`orto:${errado}`, `Ortografia: ${errado} → ${certo}`]),
++  ]),
++};
++for (const [lang, regras] of Object.entries(LOCAL)) {
++  NOMES[lang] = new Map(regras.map(([padrao, , motivo]) => [padrao.source, motivo]));
++}
++
++async function somar(lang, origem, regra) {
++  await db.query(
++    `INSERT INTO ss_regras_uso (mes, lang, origem, regra) VALUES (to_char(now(), 'YYYY-MM'), $1, $2, $3)
++     ON CONFLICT (mes, lang, origem, regra) DO UPDATE SET total = ss_regras_uso.total + 1`,
++    [lang, origem, regra]);
++}
++
++export async function contarRegras(lang, regras) {
++  await somar(lang, 'frases', 'total');
++  const conhecidas = (Array.isArray(regras) ? regras.slice(0, 30) : []).filter(r => NOMES[lang]?.has(r));
++  for (const regra of new Set(conhecidas)) await somar(lang, 'fixa', regra);
++}
++
++// O que o LanguageTool ainda achou depois das regras fixas: candidatas a regra nova.
++export async function contarLanguageTool(lang, matches) {
++  const ids = matches
++    .filter(m => m.replacements?.length && !['style', 'typographical', 'whitespace', 'register'].includes(m.rule?.issueType))
++    .map(m => m.rule?.id)
++    .filter(id => /^[A-Za-z0-9_]{2,80}$/.test(id ?? ''));
++  for (const id of new Set(ids)) await somar(lang, 'languagetool', id);
++}
++
++export async function resumo() {
++  const { rows } = await db.query(
++    `SELECT lang, origem, regra, SUM(total)::int AS total FROM ss_regras_uso
++     GROUP BY lang, origem, regra ORDER BY total DESC, regra`);
++  return rows.map(r => ({ ...r, nome: r.origem === 'fixa' ? NOMES[r.lang]?.get(r.regra) ?? r.regra : r.regra }));
++}
+diff --git a/servidor/index.js b/servidor/index.js
+index dfc514d..2a2019a 100644
+--- a/servidor/index.js
++++ b/servidor/index.js
+@@ -6,6 +6,7 @@ import { db, bancoLocal, prepararBanco, gerarHash, conferirSenha, novaSenha } fr
+ import { enviarEmail } from './email.js';
+ import { teste } from './teste.js';
+ import { corrigir } from './corrigir.js';
++import { resumo } from './estatisticas.js';
+ import { caixa, aviso, erro as mostrarErro, negrito, cinza, verde, link } from './visual.js';
+ 
+ const raiz = path.join(import.meta.dirname, '..');
+@@ -256,6 +257,8 @@ admin.post('/recursos/:id/excluir', async (req, res) => {
+   res.json({ ok: true });
+ });
+ 
++admin.get('/estatisticas', async (req, res) => res.json(await resumo()));
++
+ app.use('/api/admin', admin);
+ app.post('/api/corrigir', exigir(), corrigir);
+ app.post('/api/teste', teste);

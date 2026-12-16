@@ -1,0 +1,424 @@
+diff --git a/Publicar/juju/rules.js b/Publicar/juju/rules.js
+index e852cea..4137caf 100644
+--- a/Publicar/juju/rules.js
++++ b/Publicar/juju/rules.js
+@@ -21,13 +21,14 @@ const SINGULAR = { likes: "like", wants: "want", works: "work", knows: "know", g
+ 
+ const ING = { go: "going", play: "playing", read: "reading", watch: "watching", travel: "traveling", study: "studying",
+   work: "working", cook: "cooking", swim: "swimming", run: "running", learn: "learning", see: "seeing",
+-  meet: "meeting", hear: "hearing", visit: "visiting" };
++  meet: "meeting", hear: "hearing", visit: "visiting", talk: "talking", eat: "eating", smoke: "smoking" };
+ 
+ const JOBS = "teacher|student|doctor|nurse|engineer|lawyer|driver|developer|programmer|designer|dentist|actor|actress|singer|waiter|chef|manager";
+ 
+ const any = (table) => Object.keys(table).join("|");
+ const rule = (source, replacement, reason) => [new RegExp(source, "gi"), replacement, reason];
+ const END = "(?=\\s*(?:[.!?,;]|$|and\\b|but\\b))"; // fim da ideia
++const FECHA = "(?=\\s*(?:[.!?,;]|$)|\\s+(?:and|but|now|today|tonight|after|early|late|by|at)\\b)"; // nada que forme um composto depois
+ const WHEN = "yesterday|last (?:night|week|weekend|month|year)";
+ const SUBJECT = "I|you|he|she|we|they";
+ const START = "(^|[.!?]\\s+)"; // começo de frase
+@@ -80,12 +81,12 @@ export const RULES = [
+   rule(`\\bI (?:have|am with) (hungry|thirsty|sleepy|afraid|cold|hot)${END}`, "I am $1", 'Fome, sede, sono, medo, frio e calor usam "to be": I am hungry.'),
+   rule(`\\bI have (?:a )?doubt${END}`, "I have a question", 'Para "tenho uma dúvida", diga "I have a question". "Doubt" é desconfiança.'),
+   rule("\\bI(?: am|'m) agree\\b", "I agree", '"Agree" já é um verbo: diga "I agree", sem "am".'),
+-  rule("\\bI(?: am)? born\\b", "I was born", 'Nascimento fica no passado: "I was born".'),
++  rule("\\bI(?: am)? born\\b(?! again\\b)", "I was born", 'Nascimento fica no passado: "I was born".'),
+   rule("\\bI(?: am|'m) of (Brazil)\\b", "I am from $1", 'Origem usa "from": I am from Brazil.'),
+ 
+   rule("\\bI(?: am|'m) not agree\\b", "I don't agree", '\"Agree\" é verbo: a negativa é \"I don\'t agree\".'),
+   rule(`${START}are you agree\\b`, "$1Do you agree", 'Com \"agree\", a pergunta usa \"do\": Do you agree?'),
+-  rule("\\bhow is your name\\b", (m) => `${m[0] === "H" ? "What" : "what"} is your name`, 'Para perguntar o nome, use \"What is your name?\".'),
++  rule("\\bhow is your name\\b(?=\\s*(?:[?.!,]|$))", (m) => `${m[0] === "H" ? "What" : "what"} is your name`, 'Para perguntar o nome, use \"What is your name?\".'),
+   rule("\\b(congratulations) for (?=(?:your|the|this|my|his|her)\\b)", "$1 on ", 'O certo é \"congratulations on\".'),
+   rule("\\b(go|goes|went|going) to there\\b", "$1 there", 'Antes de \"there\" não vai \"to\".'),
+ 
+@@ -94,49 +95,49 @@ export const RULES = [
+   rule(`${START}(everyone|everybody) have\\b`, "$1$2 has", '\"Everyone\" é singular: use \"has\".'),
+   rule("\\b(he|she) don't\\b", "$1 doesn't", "Com he e she, a negativa é doesn't."),
+   rule(`${START}it don't\\b`, "$1It doesn't", "Com it, a negativa é doesn't."),
+-  rule("(?<!\\b(?:does|did|doesn't|didn't|will|won't|can|can't|could|would|should|may|might|must|make|makes|made|let|lets|help|see|saw|hear|heard|and)\\s)\\b(he|she) have\\b", "$1 has", 'Com he e she, "have" vira "has".'),
+-  rule("\\bI has\\b", "I have", 'Com I, use "have".'),
++  rule("(?<!\\b(?:does|did|doesn't|didn't|will|won't|can|can't|could|would|should|may|might|must|make|makes|made|let|lets|help|see|saw|hear|heard|and|suggest that|suggests that|suggested that|recommend that|recommends that|insist that|insists that|demand that|demands that)\\s)\\b(he|she) have\\b", "$1 has", 'Com he e she, "have" vira "has".'),
++  rule("(?<!\\bnor )\\bI has\\b", "I have", 'Com I, use "have".'),
+   rule(`${START}(you|we|they) is\\b`, "$1$2 are", 'Com you, we e they, use "are".'),
+   rule(`${START}(you|we|they) was\\b`, "$1$2 were", 'No passado, you, we e they usam "were".'),
+   rule(`${START}(he|she|it) are\\b`, "$1$2 is", 'Com he, she e it, use "is".'),
+   rule(`${START}there has (a|an|one)\\b`, "$1There is $2", 'Para "tem" no sentido de "existe", use "there is" ou "there are".'),
+   rule(`${START}there (?:have|has) (many|a lot of people)\\b`, "$1There are $2", 'Para "tem" no sentido de "existe", use "there are".'),
+-  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople is\\b", "people are", '"People" é plural, por isso usa "are".'),
+-  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople was\\b", "people were", '"People" é plural, por isso usa "were".'),
+-  rule("(?<!\\bof (?:the |these |those |my )?)\\bpeople has\\b", "people have", '"People" é plural, por isso usa "have".'),
++  rule("(?<!\\bof (?:the |these |those |my )?)(?<!ing )\\bpeople is\\b", "people are", '"People" é plural, por isso usa "are".'),
++  rule("(?<!\\bof (?:the |these |those |my )?)(?<!ing )\\bpeople was\\b", "people were", '"People" é plural, por isso usa "were".'),
++  rule("(?<!\\bof (?:the |these |those |my )?)(?<!ing )\\bpeople has\\b", "people have", '"People" é plural, por isso usa "have".'),
+ 
+   // ---------- auxiliares e verbos ----------
+   rule(`\\b(didn't|did not) (${any(BASE)})\\b`, (m, aux, verb) => `${aux} ${BASE[verb.toLowerCase()]}`, "Depois de didn't, o verbo fica na forma base."),
+   rule(`(^|[.!?]\\s+|\\b(?:what|where|when|why|how) )did (${SUBJECT}) (${any(BASE)})\\b`, (m, before, who, verb) => `${before}did ${who} ${BASE[verb.toLowerCase()]}`, 'Em perguntas com "did", o verbo fica na forma base.'),
+   rule(`\\b(doesn't|does not) (${any(SINGULAR)})\\b`, (m, aux, verb) => `${aux} ${SINGULAR[verb.toLowerCase()]}`, "Depois de doesn't, o verbo fica sem o s."),
+   rule(`\\b(${SUBJECT}|it) (can|could|should|must) to\\b`, "$1 $2", 'Depois de can, could, should e must não vai "to".'),
+-  rule(`\\b(can|could|should|must|will|would) (${any(SINGULAR).replace("|does", "").replace("|needs", "")})\\b`, (m, modal, verb) => `${modal} ${SINGULAR[verb.toLowerCase()]}`, "Depois de um verbo modal (can, will...), o verbo fica sem o s."),
+-  rule(`\\b(${SUBJECT}) (want|wants|need|needs|would like) (go|eat|learn|buy|see|speak|travel|visit|be)\\b`, "$1 $2 to $3", 'Depois de want, need e would like, use "to" antes do verbo.'),
+-  rule(`\\b(enjoy|enjoys|enjoyed) (?:to )?(${any(ING)})\\b`, (m, verb, next) => `${verb} ${ING[next.toLowerCase()]}`, 'Depois de "enjoy", o verbo termina em -ing.'),
++  rule(`(?<!\\b(?:the|a|my|his|her) )\\b(can|could|should|must|will|would) (${any(SINGULAR).replace("|does", "").replace("|needs", "")})\\b`, (m, modal, verb) => `${modal} ${SINGULAR[verb.toLowerCase()]}`, "Depois de um verbo modal (can, will...), o verbo fica sem o s."),
++  rule(`\\b(${SUBJECT}) (want|wants|need|needs|would like) (go|eat|learn|buy|see|speak|travel|visit|be)\\b(?!-| (?:further|insurance|documents?|agents?|plans?|tips|information|permits?)\\b)`, "$1 $2 to $3", 'Depois de want, need e would like, use "to" antes do verbo.'),
++  rule(`\\b(enjoy|enjoys|enjoyed) (?:to )?(${any(ING)})\\b(?!-| (?:life|time|day|hours|group|area)\\b)`, (m, verb, next) => `${verb} ${ING[next.toLowerCase()]}`, 'Depois de "enjoy", o verbo termina em -ing.'),
+   rule("\\b(look(?:ing)? forward to) (see|meet|hear|visit)\\b", (m, start, verb) => `${start} ${ING[verb.toLowerCase()]}`, 'Depois de "look forward to", o verbo termina em -ing.'),
+-  rule("\\bI(?: am|'m) (\\w+ing)\\b(?=[^.!?]*\\bsince\\b)", "I have been $1", 'Algo que começou no passado e continua usa "have been": I have been working since 2020.'),
++  rule("\\bI(?: am|'m) (\\w+ing)\\b(?=[^.!?]*\\bsince (?:\\d|yesterday\\b|last\\b|then\\b|childhood\\b|monday\\b|tuesday\\b|wednesday\\b|thursday\\b|friday\\b|saturday\\b|sunday\\b|january\\b|february\\b|march\\b|april\\b|may\\b|june\\b|july\\b|august\\b|september\\b|october\\b|november\\b|december\\b|this (?:morning|week|month|year)\\b|I was\\b))", "I have been $1", 'Algo que começou no passado e continua usa "have been": I have been working since 2020.'),
+ 
+   // ---------- passado com marcador de tempo ----------
+   rule(`\\b((?:${WHEN}),? (?:${SUBJECT})) (${any(PAST)})\\b`, (m, start, verb) => `${start} ${PAST[verb.toLowerCase()]}`, PASSADO),
+-  rule(`\\b(${SUBJECT}) (${any(PAST)})((?: to)?(?: (?:the|a|my))? \\w+ (?:${WHEN}))${END}`, (m, who, verb, rest) => `${who} ${PAST[verb.toLowerCase()]}${rest}`, PASSADO),
++  rule(`(?<!\\b(?:did|didn't|do|don't|does|doesn't|will|won't|can|can't|could|would|should|may|might|must) )\\b(${SUBJECT}) (${any(PAST)})((?: to)?(?: (?:the|a|my))? \\w+ (?:${WHEN}))${END}`, (m, who, verb, rest) => `${who} ${PAST[verb.toLowerCase()]}${rest}`, PASSADO),
+ 
+   // ---------- preposições ----------
+   rule("\\b(depend|depends|depended|depending) of\\b", "$1 on", 'O certo é "depend on".'),
+-  rule("\\bmarried with (?=(?:a|an|my|him|her)\\b)(?!(?:a|an|my|her) (?:\\w+ )?(?:child|children|kids?|son|daughter|baby)\\b)", "married to ", 'Casado com alguém é "married to".'),
+-  rule("\\b(listen|listens|listened|listening) (music|the radio)\\b", "$1 to $2", '"Listen" pede "to": listen to music.'),
+-  rule("\\b(go|goes|went|going) to home\\b", "$1 home", 'Antes de "home" não vai "to": go home.'),
+-  rule("\\b(go|goes|went|going) to the work\\b", "$1 to work", 'Quando é o seu trabalho, não se usa "the": go to work.'),
++  rule("\\bmarried with (?=(?:a|an|my|him|her)\\b)(?!(?:a|an|my|her) (?:\\w+ )?(?:child|children|kids?|son|daughter|baby|smile|blessing|consent|permission|family|ring)\\b)", "married to ", 'Casado com alguém é "married to".'),
++  rule("\\b(listen|listens|listened|listening) (music|the radio)\\b(?! (?:lovers|fans)\\b)", "$1 to $2", '"Listen" pede "to": listen to music.'),
++  rule(`\\b(go|goes|went|going) to home\\b${FECHA}`, "$1 home", 'Antes de "home" não vai "to": go home.'),
++  rule(`\\b(go|goes|went|going) to the work\\b${FECHA}`, "$1 to work", 'Quando é o seu trabalho, não se usa "the": go to work.'),
+   rule("\\bat the (morning|afternoon|evening)\\b(?=\\s*(?:[.!?,;]|$))", "in the $1", 'Partes do dia usam "in": in the morning.'),
+   rule("\\bin (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?=\\s*(?:[.!?,]|$|morning\\b|night\\b))", "on $1", 'Dias da semana usam "on": on Monday.'),
+-  rule("\\bdifferent of\\b", "different from", 'O certo é "different from".'),
+-  rule("\\b(discuss|discussed|discussing) about\\b", "$1", '"Discuss" não leva "about".'),
++  rule("\\bdifferent of\\b(?! course\\b)", "different from", 'O certo é "different from".'),
++  rule("\\b(discuss|discussed|discussing) about\\b(?! (?:an?|half|one|two|three|\\d+)\\b[^.!?]*\\b(?:hours?|minutes?)\\b)", "$1", '"Discuss" não leva "about".'),
+   // "explain me this" pede outra ordem; antes de outros complementos, é melhor não mexer.
+   rule("\\b(explain|explains|explained) me (this|that|it)\\b(?=\\s*(?:[.!?,;]|$))", "$1 $2 to me", 'A coisa explicada vem antes da pessoa: explain this to me.'),
+   rule("\\b(explain|explains|explained) me\\b(?=\\s*(?:[.!?,;]|$)|\\s+(?:how|why|what|if)\\b)", "$1 to me", 'O certo é \"explain to me\".'),
+-  rule("\\b(he|she|they) said me\\b", "$1 told me", 'Para "me disse", use "told me".'),
++  rule("\\b(he|she|they) said me\\b(?! too\\b)", "$1 told me", 'Para "me disse", use "told me".'),
+ 
+   // ---------- expressões ----------
+-  rule("\\b(make|makes|made|making) a question\\b", (m, verb) => `${{ make: "ask", makes: "asks", made: "asked", making: "asking" }[verb.toLowerCase()]} a question`, 'Fazer uma pergunta é "ask a question".'),
++  rule("\\b(make|makes|made|making) a question\\b(?![- ](?:bank|mark|paper)s?\\b)", (m, verb) => `${{ make: "ask", makes: "asks", made: "asked", making: "asking" }[verb.toLowerCase()]} a question`, 'Fazer uma pergunta é "ask a question".'),
+   rule("(?<=\\b(?:I|you|he|she|we|they|to|don't|didn't) )(do|does|did) (a mistake|mistakes)\\b", (m, verb, rest) => `${{ do: "make", does: "makes", did: "made", }[verb.toLowerCase()]} ${rest}`, 'Cometer um erro é "make a mistake".'),
+   rule("\\bI very (like|love|enjoy)\\b", "I really $1", '"Very" não vai antes de verbo. Use "really".'),
+ 
+@@ -146,8 +147,8 @@ export const RULES = [
+   rule("\\bmuch (people|friends|things|books|cars|words|days|years)\\b", "many $1", 'Com coisas que se contam, use "many".'),
+   rule("\\bmore (better|worse|easier|bigger)\\b", "$1", 'Esses adjetivos já são comparativos, sem "more".'),
+   rule("\\bmore (easy|big|small|old|fast|cheap)\\b(?! \\w+ing)(?=\\s*(?:[.!?,]|$|than\\b))", (m, word) => ({ easy: "easier", big: "bigger", small: "smaller", old: "older", fast: "faster", cheap: "cheaper" })[word.toLowerCase()], "Adjetivos curtos formam o comparativo com -er."),
+-  rule("\\bthe most (best|worst)\\b", "the $1", '"Best" e "worst" já são superlativos.'),
+-  rule(`\\b(every|all) days\\b(?! of)`, "every day", '"Todos os dias" é "every day".'),
++  rule("\\bthe most (best|worst)\\b(?!-)", "the $1", '"Best" e "worst" já são superlativos.'),
++  rule(`\\b(every|all) days\\b(?! (?:of|are|were)\\b)`, "every day", '"Todos os dias" é "every day".'),
+   rule("\\ba (apple|orange|egg|hour|idea|umbrella|engineer|English)\\b", "an $1", 'Antes de som de vogal, use "an".'),
+   rule("\\ban (university|uniform|car|book|house|dog)\\b", "a $1", 'Antes de som de consoante, use "a".'),
+ 
+@@ -159,7 +160,7 @@ export const RULES = [
+   rule(`\\b(he|she) (lives|works|studies) ((?:here|there|in \\w+|at \\w+|English) )?(for (?:\\d+|two|three|four|five|many) (?:years|months)|since \\d{4})${END}`, (m, who, verb, place, time) => `${who} has ${{ lives: "lived", works: "worked", studies: "studied" }[verb.toLowerCase()]} ${place || ""}${time}`, 'Algo que começou no passado e continua usa "has": She has worked here for 5 years.'),
+ 
+   // ---------- ordem das palavras ----------
+-  rule("\\b(like|likes|liked|love|loves|loved|enjoy|enjoys) (very much|a lot) (pizza|music|coffee|soccer|football|movies|chocolate|English|animals|books|this|that|it)\\b", "$1 $3 $2", '"Very much" e "a lot" vão depois do que você gosta: I like pizza very much.'),
++  rule("\\b(like|likes|liked|love|loves|loved|enjoy|enjoys) (very much|a lot) (pizza|music|coffee|soccer|football|movies|chocolate|English|animals|books|this|that|it)\\b(?=\\s*(?:[.!?,;]|$))", "$1 $3 $2", '"Very much" e "a lot" vão depois do que você gosta: I like pizza very much.'),
+ 
+   // ---------- falsos amigos ----------
+   rule("\\bI pretend to (travel|study|work|buy|move|visit|learn|go)\\b", "I intend to $1", '"Pretend" é fingir. Para "pretendo", use "intend to" ou "plan to".'),
+@@ -167,13 +168,13 @@ export const RULES = [
+ 
+   // ---------- mais preposições ----------
+   rule("\\b(good|bad|great|terrible) in (English|math|soccer|football|cooking|sports)\\b", "$1 at $2", 'Ser bom ou ruim em algo é "good at" ou "bad at".'),
+-  rule("\\binterested (?:on|for|about) (?!the other hand)", "interested in ", 'O certo é "interested in".'),
+-  rule("\\b(arrive|arrives|arrived|arriving) (?:to|in) (home)\\b", "$1 $2", 'Antes de "home" não vai preposição: arrive home.'),
+-  rule("\\b(arrive|arrives|arrived|arriving) to\\b", "$1 at", 'Depois de "arrive" use "at" ou "in", não "to".'),
+-  rule("\\b(think|thinking|thought) in (you|him|her|me)\\b", "$1 about $2", 'Pensar em alguém é "think about".'),
+-  rule("\\b(dream|dreams|dreamed|dreaming) with\\b", "$1 about", 'Sonhar com é "dream about".'),
++  rule("\\binterested (?:on|for|about) (?!the other hand|(?:\\w+ )?reasons?\\b)", "interested in ", 'O certo é "interested in".'),
++  rule(`\\b(arrive|arrives|arrived|arriving) (?:to|in) (home)\\b${FECHA}`, "$1 $2", 'Antes de "home" não vai preposição: arrive home.'),
++  rule("\\b(arrive|arrives|arrived|arriving) to\\b(?= (?:the|an?|my|his|her|our|their|this|that|school|work)\\b)", "$1 at", 'Depois de "arrive" use "at" ou "in", não "to".'),
++  rule(`\\b(think|thinking|thought) in (you|him|her|me)\\b${FECHA}`, "$1 about $2", 'Pensar em alguém é "think about".'),
++  rule("\\b(dream|dreams|dreamed|dreaming) with\\b(?! (?:(?:my|your|his|her) )?eyes\\b)", "$1 about", 'Sonhar com é "dream about".'),
+   rule("\\b(afraid|scared) (?:with|from) (?=(?:dogs|cats|spiders|snakes|the dark)\\b)", "$1 of ", 'Ter medo de é "afraid of".'),
+-  rule("\\bin the (weekend)\\b", "on the $1", 'O certo é "on the weekend".'),
++  rule(`\\bin the (weekend)\\b${FECHA}`, "on the $1", 'O certo é "on the weekend".'),
+   rule("\\b(wait|waits|waited|waiting) (me|him|her|us|them)\\b(?=\\s*(?:[.!?,]|$))", "$1 for $2", '"Wait" pede "for": wait for me.'),
+   rule("\\b(ask|asks|asked) to (me|him|her|us|them) (?=(?:to|if|about|for)\\b)", "$1 $2 ", '"Ask" não leva "to" antes da pessoa.'),
+ 
+@@ -181,29 +182,29 @@ export const RULES = [
+   rule("\\b(let's|lets us) to\\b", "$1", 'Depois de "let\'s" não vai "to".'),
+   rule("\\b(made|make|makes|let|lets) (me|him|her|us|them) to (?=(?:go|do|cry|laugh|feel|study|work|know)\\b)", "$1 $2 ", 'Depois de make e let, o verbo vai sem "to".'),
+   rule("\\b(stop|finish|finished|finishes) to (work|study|talk|read|eat|smoke)\\b(?=\\s*(?:[.!?]|$))", (m, v, next) => v.toLowerCase() === "stop" ? m : `${v} ${ING[next.toLowerCase()] || next}`, 'Depois de "finish", o verbo termina em -ing.'),
+-  rule("\\b(will|would|can|could|should|must) (went|ate|saw|bought|made|took|came|got)\\b", (m, modal, verb) => `${modal} ${BASE[verb.toLowerCase()]}`, "Depois de um verbo modal, o verbo fica na forma base."),
++  rule("\\b(will|would|can|could|should|must) (went|ate|bought|made|took|came|got)\\b", (m, modal, verb) => `${modal} ${BASE[verb.toLowerCase()]}`, "Depois de um verbo modal, o verbo fica na forma base."),
+   rule(`\\bI(?: am|'m) (?:(want|need|know|understand|have) (?=(?:to|a|an|the|my|this|that|it)\\b)|(like|love) (?=(?:to|pizza|coffee|music)\\b))`, "I $1$2 ", 'Aqui não vai "am" antes do verbo.'),
+   rule("\\b(have|has) (went)\\b", "$1 gone", 'Depois de have/has, use o particípio: gone.'),
+-  rule("\\b(have|has) (saw|ate|took|did)\\b", (m, aux, v) => `${aux} ${{ saw: "seen", ate: "eaten", took: "taken", did: "done" }[v.toLowerCase()]}`, "Depois de have/has, use o particípio."),
++  rule("\\b(have|has) (saw|ate|took|did)\\b(?! (?:not|blades?)\\b)", (m, aux, v) => `${aux} ${{ saw: "seen", ate: "eaten", took: "taken", did: "done" }[v.toLowerCase()]}`, "Depois de have/has, use o particípio."),
+ 
+   // ---------- quantidade, plural e comparação ----------
+   rule("\\b(peoples)\\b(?= (?:are|were|in|who|like)\\b)", "people", '"People" já é plural.'),
+-  rule("\\b(mans|womans|foots|tooths|mouses)\\b", (m) => ({ mans: "men", womans: "women", foots: "feet", tooths: "teeth", mouses: "mice" })[m.toLowerCase()], "Esse plural é irregular."),
++  rule("\\b(mans|womans|foots|tooths|mouses)\\b(?! (?:the|an?)\\b)", (m) => ({ mans: "men", womans: "women", foots: "feet", tooths: "teeth", mouses: "mice" })[m.toLowerCase()], "Esse plural é irregular."),
+   rule("\\b(equipments|furnitures|knowledges)\\b", (m) => m.slice(0, -1), "Essa palavra não tem plural."),
+   rule("\\b(two|three|four|five|six|seven|eight|nine|ten|many) (year|month|day|book|friend|brother|sister|car|dog|cat)\\b(?![- ](?:old\\b|\\w+))", "$1 $2s", "Depois de um número maior que um, use o plural."),
+-  rule("\\bmany (money|water|time|information)\\b", "much $1", 'Com coisas que não se contam, use "much".'),
++  rule("\\bmany (money|water|time|information)\\b(?=\\s*(?:[.!?,;]|$)|\\s+(?:to|in|on|for|and|but|left)\\b)", "much $1", 'Com coisas que não se contam, use "much".'),
+   rule("\\b(more|less) (\\w+er) than\\b(?<!\\b(?:more|less) (?:water|beer|paper|butter|sugar|money|soccer|summer|winter|dinner|other|computer|teacher|number|power) than)", (m, more, adj) => /^(bigger|smaller|older|younger|faster|slower|taller|cheaper|easier|happier)$/i.test(adj) ? `${adj} than` : m, "O comparativo com -er não leva more."),
+   rule("\\bmore (tall|short|young|slow|happy) than\\b", (m, w) => `${{ tall: "taller", short: "shorter", young: "younger", slow: "slower", happy: "happier" }[w.toLowerCase()]} than`, "Adjetivos curtos formam o comparativo com -er."),
+-  rule("\\bthere is (many|two|three|four|five|a lot of people)\\b", "there are $1", 'Com plural, use "there are".'),
++  rule("\\bthere is (many|two|three|four|five|a lot of people)\\b(?!-| skills\\b)", "there are $1", 'Com plural, use "there are".'),
+ 
+   // ---------- expressões ----------
+-  rule("\\bI (?:stay|am staying) with (hungry|thirsty|sleepy|cold|hot)\\b", "I am $1", 'Fome, sede, sono, frio e calor usam "to be".'),
+-  rule("\\bI have (?:shame|ashamed)\\b", "I am embarrassed", 'Para "tenho vergonha", diga "I am embarrassed".'),
+-  rule("\\b(make|makes|made) a (party)\\b", (m, v, n) => `${{ make: "have", makes: "has", made: "had" }[v.toLowerCase()]} a ${n}`, 'Fazer uma festa é "have a party" ou "throw a party".'),
++  rule("\\bI (?:stay|am staying) with (hungry|thirsty|sleepy|cold|hot)\\b(?! \\w+s\\b)", "I am $1", 'Fome, sede, sono, frio e calor usam "to be".'),
++  rule("\\bI have (?:shame|ashamed)\\b(?! on\\b)", "I am embarrassed", 'Para "tenho vergonha", diga "I am embarrassed".'),
++  rule("\\b(make|makes|made) a (party)\\b(?! (?:platform|game|line|leader)\\b)", (m, v, n) => `${{ make: "have", makes: "has", made: "had" }[v.toLowerCase()]} a ${n}`, 'Fazer uma festa é "have a party" ou "throw a party".'),
+   rule("\\b(take|takes|took) a decision\\b", (m, v) => `${{ take: "make", takes: "makes", took: "made" }[v.toLowerCase()]} a decision`, 'Tomar uma decisão é "make a decision".'),
+   rule("\\bwin money (?=working\\b|at work\\b)", "earn money ", 'Ganhar dinheiro trabalhando é "earn money".'),
+-  rule("\\bhow do you call\\b", "what do you call", 'Para "como se chama", use "What do you call...?".'),
+-  rule("\\bfor (learn|buy|see|improve)\\b", "to $1", 'Para indicar objetivo, use "to" antes do verbo.'),
++  rule("\\bhow do you call\\b(?= (?:this|that|it|an?|the)\\b)", "what do you call", 'Para "como se chama", use "What do you call...?".'),
++  rule("\\bfor (learn|buy|see|improve)\\b(?!-| (?:and|or|more)\\b)", "to $1", 'Para indicar objetivo, use "to" antes do verbo.'),
+ ];
+ 
+ export function applyRules(text) {
+@@ -217,7 +218,13 @@ export function applyRules(text) {
+     return right;
+   });
+   for (const [pattern, replacement, reason] of RULES) {
+-    const next = fixed.replace(pattern, replacement);
++    // Se o trecho começava com maiúscula, a correção também começa: "There is many" -> "There are many".
++    const next = fixed.replace(pattern, (match, ...groups) => {
++      const out = typeof replacement === "function"
++        ? replacement(match, ...groups)
++        : replacement.replace(/\$(\d)/g, (_, n) => groups[n - 1] ?? "");
++      return /^\p{Lu}/u.test(match) ? out.charAt(0).toUpperCase() + out.slice(1) : out;
++    });
+     if (next !== fixed && !reasons.includes(reason)) reasons.push(reason);
+     fixed = next;
+   }
+diff --git a/Publicar/juju/rules.test.mjs b/Publicar/juju/rules.test.mjs
+new file mode 100644
+index 0000000..dfe8f7b
+--- /dev/null
++++ b/Publicar/juju/rules.test.mjs
+@@ -0,0 +1,206 @@
++// Rode com: npm test
++// O mais importante aqui: frase CERTA não pode ser "corrigida".
++// Ao criar uma regra, acrescente um caso em CASOS, na mesma posição da regra em RULES:
++//   [frase errada, correção esperada, frase certa parecida, outra frase certa...]
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { RULES, applyRules } from "./rules.js";
++
++const CASOS = [
++  // ---------- "ter" em português, "to be" em inglês ----------
++  ["I have 25 years.", "I am 25 years old.", "I have 2 years of experience.", "I have 25 years to pay it."],
++  ["He is 30 years.", "He is 30 years old.", "He is 2 years ahead.", "I am 5 years into this job."],
++  ["I have hungry.", "I am hungry.", "I have cold feet.", "I have hot water and cold water."],
++  ["I have a doubt.", "I have a question.", "I have no doubt.", "I have a doubt about that plan."],
++  ["I am agree.", "I agree.", "I am agreeing with you."],
++  ["I born in 1990.", "I was born in 1990.", "I was born in 1990.", "I am born again."],
++  ["I am of Brazil.", "I am from Brazil.", "I am from Brazil.", "I am of the same opinion."],
++  ["I am not agree.", "I don't agree.", "I don't agree."],
++  ["Are you agree?", "Do you agree?", "Are you agreeing with me?"],
++  ["How is your name?", "What is your name?", "How is your name pronounced?", "How is your family?"],
++  ["Congratulations for your new job.", "Congratulations on your new job.", "Congratulations for winning."],
++  ["I want to go to there.", "I want to go there.", "I want to go there."],
++
++  // ---------- concordância ----------
++  ["Everyone are here.", "Everyone is here.", "Are you sure everyone is here?"],
++  ["Everyone have a phone.", "Everyone has a phone.", "Does everyone have a phone?"],
++  ["He don't know.", "He doesn't know.", "They don't know."],
++  ["It don't work.", "It doesn't work.", "Why don't we make it work?", "The things in it don't matter."],
++  ["She have a car.", "She has a car.", "Does she have a car?", "I saw her have lunch.", "I watched him have a fit."],
++  ["I has a dog.", "I have a dog.", "Neither you nor I has to go."],
++  ["They is here.", "They are here.", "The man with you is my boss."],
++  ["We was tired.", "We were tired.", "The man next to you was my boss."],
++  ["He are late.", "He is late.", "Tom and he are late."],
++  ["There has a problem.", "There is a problem.", "The man there has a problem."],
++  ["There have many cars.", "There are many cars.", "The people there have many cars."],
++  ["People is nice.", "People are nice.", "Helping people is rewarding.", "One of the people is late."],
++  ["People was angry.", "People were angry.", "Meeting people was the best part."],
++  ["People has rights.", "People have rights.", "Knowing people has helped me.", "The number of people has grown."],
++
++  // ---------- auxiliares e verbos ----------
++  ["I didn't went.", "I didn't go.", "I didn't go."],
++  ["Did you saw it?", "Did you see it?", "What I did he saw.", "Did you see it?"],
++  ["She doesn't likes it.", "She doesn't like it.", "She doesn't like it."],
++  ["I can to swim.", "I can swim.", "I have a can to open."],
++  ["She can speaks French.", "She can speak French.", "The will lives on.", "In a can goes the soup."],
++  ["I want go home.", "I want to go home.", "I want go-karts.", "We need travel insurance."],
++  ["I enjoy read.", "I enjoy reading.", "I enjoy work life.", "I enjoyed play time."],
++  ["I look forward to see you.", "I look forward to seeing you.", "I look forward to seeing you."],
++  ["I am working here since 2020.", "I have been working here since 2020.", "I am working since you asked me to.", "I'm leaving since nobody cares."],
++
++  // ---------- passado com marcador de tempo ----------
++  ["Yesterday I go out.", "Yesterday I went out.", "Yesterday I read that we work too much."],
++  ["I visit my aunt last week.", "I visited my aunt last week.", "I visit my aunt every week."],
++
++  // ---------- preposições ----------
++  ["It depends of you.", "It depends on you.", "It depends on you."],
++  ["She is married with a doctor.", "She is married to a doctor.", "He is married with a son.", "They married with my blessing.", "He married with a smile."],
++  ["I listen music.", "I listen to music.", "Listen music lovers!"],
++  ["I go to home.", "I go home.", "Go to home page.", "I go to home improvement stores."],
++  ["I go to the work.", "I go to work.", "I am going to the work site."],
++  ["I run at the morning.", "I run in the morning.", "Look at the morning sky."],
++  ["See you in Monday.", "See you on Monday.", "She works in Monday Island."],
++  ["It is different of mine.", "It is different from mine.", "This is different of course."],
++  ["We discussed about money.", "We discussed money.", "We discussed about an hour.", "We had a discussion about money."],
++  ["Explain me this.", "Explain this to me.", "Explain me this word."],
++  ["Can you explain me how it works?", "Can you explain to me how it works?", "Let me explain.", "Can you explain to me how it works?"],
++  ["He said me the truth.", "He told me the truth.", "He said me too.", "He said my name."],
++
++  // ---------- expressões ----------
++  ["Can I make a question?", "Can I ask a question?", "The teacher made a question bank.", "They make a question mark."],
++  ["I did a mistake.", "I made a mistake.", "What mistakes did you make?"],
++  ["I very like it.", "I really like it.", "I very much like it."],
++
++  // ---------- substantivos, quantidade e comparação ----------
++  ["I need informations.", "I need information.", "He informs me."],
++  ["The childs are here.", "The children are here.", "The child's toy is here."],
++  ["Much people came.", "Many people came.", "I like people very much."],
++  ["It is more better.", "It is better.", "It is more or less better."],
++  ["It is more easy.", "It is easier.", "We need more easy wins.", "We need more small cars."],
++  ["It's the most best.", "It's the best.", "It is the most best-selling book."],
++  ["I run all days.", "I run every day.", "All days are good.", "I work all days of the week."],
++  ["I ate a apple.", "I ate an apple.", "I ate a banana."],
++  ["It is an university.", "It is a university.", "It is an uninformed opinion."],
++  ["She is teacher.", "She is a teacher.", "She is teacher of the year."],
++
++  // ---------- duração ----------
++  ["I live here for 5 years.", "I have lived here for 5 years.", "I work here for two years ago."],
++  ["She works here since 2019.", "She has worked here since 2019.", "She works here on weekdays."],
++
++  // ---------- ordem das palavras e falsos amigos ----------
++  ["I like very much pizza.", "I like pizza very much.", "I like very much this song.", "I like a lot of pizza."],
++  ["I pretend to travel.", "I intend to travel.", "Kids pretend to work."],
++  ["I went to the college to study law.", "I went to college to study law.", "I went to the college library."],
++
++  // ---------- mais preposições ----------
++  ["She is good in math.", "She is good at math.", "It is good in soup."],
++  ["I am interested on art.", "I am interested in art.", "I am interested for two reasons."],
++  ["I arrived to home.", "I arrived home.", "I arrived in home office."],
++  ["I arrived to the airport.", "I arrived at the airport.", "We arrived to find it closed."],
++  ["I think in you.", "I think about you.", "I think in her voice."],
++  ["I dream with you.", "I dream about you.", "I dream with my eyes open."],
++  ["I am afraid with dogs.", "I am afraid of dogs.", "I am afraid with you here."],
++  ["I rest in the weekend.", "I rest on the weekend.", "I read it in the weekend edition."],
++  ["Please wait me.", "Please wait for me.", "Wait her turn to end."],
++  ["Ask to him to come.", "Ask him to come.", "I asked to see it."],
++
++  // ---------- verbos ----------
++  ["Let's to eat.", "Let's eat.", "Let's get to work."],
++  ["He made me to cry.", "He made me cry.", "He made it to work."],
++  ["I finished to eat.", "I finished eating.", "I stopped to smoke.", "I finished to work on time."],
++  ["I will went.", "I will go.", "I can saw this board.", "I will saw the wood."],
++  ["I am want to go.", "I want to go.", "I am wanting nothing."],
++  ["She has went home.", "She has gone home.", "She has gone home."],
++  ["I have ate.", "I have eaten.", "All I have saw blades.", "What I have did not work."],
++
++  // ---------- quantidade, plural e comparação ----------
++  ["The peoples are here.", "The people are here.", "The peoples of Asia."],
++  ["Two mans came.", "Two men came.", "He mans the desk.", "She foots the bill."],
++  ["We bought equipments.", "We bought equipment.", "He furnishes the house."],
++  ["I have two dog.", "I have two dogs.", "I have a two year old.", "We need two day passes."],
++  ["I don't have many money.", "I don't have much money.", "There are many money changers.", "How many water bottles?"],
++  ["It is more bigger than mine.", "It is bigger than mine.", "We need more water than that."],
++  ["He is more tall than me.", "He is taller than me.", "He is more talented than me."],
++  ["There is many cars.", "There are many cars.", "There is two-factor authentication.", "There is a lot of people skills involved."],
++
++  // ---------- expressões ----------
++  ["I stay with cold.", "I am cold.", "I stay with cold showers."],
++  ["I have shame.", "I am embarrassed.", "I have shame on my list."],
++  ["Let's make a party.", "Let's have a party.", "They make a party platform."],
++  ["I need to take a decision.", "I need to make a decision.", "Take a deep breath."],
++  ["I win money working.", "I earn money working.", "I win money betting."],
++  ["How do you call this?", "What do you call this?", "How do you call your mom?"],
++  ["I came for learn.", "I came to learn.", "Orders for buy and sell.", "Thank you for see-through bags."],
++];
++
++const semMudanca = (frase) => assert.deepEqual(applyRules(frase), { fixed: frase, reasons: [] }, `"corrigiu" uma frase certa: ${frase}`);
++
++test("toda regra tem um caso de teste", () => {
++  assert.equal(CASOS.length, RULES.length, "Regra nova ou removida? Atualize CASOS na mesma posição de RULES.");
++  CASOS.forEach(([errada, , ...certas], i) => {
++    assert.ok(certas.length, `caso ${i + 1} sem frase certa parecida`);
++    assert.ok(errada.search(RULES[i][0]) >= 0, `regra ${i + 1} (${RULES[i][2]}) não pega: ${errada}`);
++  });
++});
++
++test("frases erradas são corrigidas", async (t) => {
++  for (const [errada, esperada] of CASOS) {
++    await t.test(errada, () => {
++      const { fixed, reasons } = applyRules(errada);
++      assert.equal(fixed, esperada);
++      assert.ok(reasons.length, "correção sem explicação");
++    });
++  }
++});
++
++test("frases certas parecidas ficam intactas", async (t) => {
++  for (const [, , ...certas] of CASOS) for (const frase of certas) await t.test(frase, () => semMudanca(frase));
++});
++
++test("uma correção não é corrigida de novo", async (t) => {
++  for (const [, esperada] of CASOS) await t.test(esperada, () => semMudanca(esperada));
++});
++
++// Textos corretos variados: pegam falso positivo de regra nova que ninguém pensou em testar.
++// Sempre que um aluno relatar uma "correção" errada, acrescente a frase aqui.
++const CERTAS = [
++  "Hi, my name is Ana and I am 28 years old.",
++  "I live in São Paulo, but I was born in Recife.",
++  "She has worked at a bank for five years.",
++  "Yesterday we went to the park and had a great time.",
++  "Did you see the game last night?",
++  "He doesn't like coffee, but he drinks tea every day.",
++  "There are many people in the office today.",
++  "I would like to speak with the manager, please.",
++  "I'm looking forward to hearing from you.",
++  "Could you give me some information about the course?",
++  "My children are playing in the garden.",
++  "I usually go to work by bus in the morning.",
++  "It depends on the weather.",
++  "She is married to an engineer.",
++  "I have been studying English since 2024.",
++  "This exercise is easier than the last one.",
++  "What do you call this in English?",
++  "I made a mistake, so I asked a question.",
++  "Were you at home when they arrived?",
++  "If I were you, I would take the job.",
++  "I suggest that he have a rest.",
++  "Its color is nice, and it's cheap.",
++  "We were well aware of the risks.",
++  "I'll be there in an hour.",
++];
++
++test("textos corretos do dia a dia ficam intactos", async (t) => {
++  for (const frase of CERTAS) await t.test(frase, () => semMudanca(frase));
++});
++
++test("ortografia corrige o erro e respeita a caixa e o apóstrofo", () => {
++  assert.equal(applyRules("Teh WICH freind").fixed, "The WHICH friend");
++  assert.equal(applyRules("I don’t know").fixed, "I don't know"); // só normaliza o apóstrofo
++  for (const frase of ["Wont you come?", "Its mine.", "I cant stand his cant.", "We were ill.", "The restaurant's family."]) semMudanca(frase);
++});
++
++test("a correção mantém a maiúscula do começo da frase", () => {
++  assert.equal(applyRules("Much books are old.").fixed, "Many books are old.");
++  assert.equal(applyRules("There is many cars.").fixed, "There are many cars.");
++});
+diff --git a/package.json b/package.json
+index 8331e68..8958978 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,8 @@
+   "scripts": {
+     "start": "node --env-file-if-exists=.env servidor/index.js",
+     "criar-admin": "node --env-file-if-exists=.env servidor/criar-admin.js",
+-    "iniciar": "node iniciar.js"
++    "iniciar": "node iniciar.js",
++    "test": "node --test \"Publicar/juju/*.test.mjs\""
+   },
+   "dependencies": {
+     "@electric-sql/pglite": "^0.6.3",
