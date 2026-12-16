@@ -11,6 +11,25 @@ const status = document.querySelector('#status');
 const login = document.querySelector('#login');
 const area = document.querySelector('#area');
 const conteudo = document.querySelector('#conteudo');
+const verificando = document.querySelector('#verificando');
+const vfTitulo = document.querySelector('#vf-titulo');
+const vfTexto = document.querySelector('#vf-texto');
+const vfTentar = document.querySelector('#vf-tentar');
+let demora;
+// Tela de "verificando acesso": só aparece quando o formulário de login não está na tela.
+function telaVerificando(mostrarTela, erro = false) {
+  clearTimeout(demora);
+  verificando.hidden = !mostrarTela;
+  verificando.classList.toggle('erro', erro);
+  vfTentar.hidden = !erro;
+  vfTitulo.textContent = erro ? 'Não deu para verificar' : 'Verificando seu acesso';
+  vfTexto.textContent = erro
+    ? 'A área de alunos está temporariamente indisponível. Confira sua internet e tente de novo.'
+    : 'Só um instante, estamos preparando a sua área.';
+  if (mostrarTela && !erro) {
+    demora = setTimeout(() => { vfTexto.textContent = 'Está demorando um pouco mais que o normal. Aguarde.'; }, 6000);
+  }
+}
 document.querySelector('#titulo').textContent = nomes[recurso];
 document.querySelector(`nav a[href="?recurso=${recurso}"]`)?.setAttribute('aria-current', 'page');
 if (recurso !== 'ecossistema') {
@@ -175,9 +194,12 @@ async function mostrar() {
   limparAudio();
   area.hidden = true;
   conteudo.replaceChildren();
+  status.textContent = login.hidden ? '' : status.textContent;
+  if (login.hidden) telaVerificando(true);
   const eu = await fetch('/api/eu');
   if (pedido !== versao) return;
   if (eu.status !== 401 && !eu.ok) throw new Error('indisponível');
+  telaVerificando(false);
   login.hidden = eu.ok;
   document.body.classList.toggle('fora', !eu.ok);
   if (!eu.ok) {
@@ -225,9 +247,14 @@ async function mostrar() {
 }
 
 function falha() {
+  if (!verificando.hidden) {
+    telaVerificando(true, true);
+    return;
+  }
   status.textContent = 'A área de alunos está temporariamente indisponível.';
 }
 
+vfTentar.addEventListener('click', () => mostrar().catch(falha));
 addEventListener('pageshow', event => {
   if (event.persisted) mostrar().catch(falha);
 });
