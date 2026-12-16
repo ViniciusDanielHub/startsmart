@@ -467,7 +467,7 @@ async function choose() {
   if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return LIGHT;
   const cached = MODELS.indexOf(recall("cached"));
   // Sem internet, só dá para usar o que já foi baixado.
-  if (navigator.onLine === false && cached >= 0) return cached;
+  if (cached >= 0) return cached; // modelo já salvo: usa direto
   // A estimativa do navegador engana (na janela anônima, principalmente): testa gravando de verdade.
   const fits = cached === 0 ? 0 : await room(cached);
   // Um modelo já baixado não precisa de espaço novo.
