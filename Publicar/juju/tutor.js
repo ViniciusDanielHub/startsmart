@@ -5,7 +5,6 @@ import { writtenInPortuguese } from "./idioma.js";
 import { setupVoice } from "./voz.js";
 import { mark } from "./medida.js";
 import { bestVoice } from "./voz-escolha.js";
-import { prepareKokoro, speakKokoro, stopKokoro } from "./kokoro.js";
 import { MODELS, LIGHT, indicePadrao } from "./modelo.js";
 
 const SYSTEM = `You are a warm, patient {lang} teacher for Brazilian students.
@@ -662,12 +661,7 @@ const element = (tag, className, ...children) => {
 // Recebe só o texto em inglês.
 async function speak(text, lang) {
   speechSynthesis.cancel();
-  stopKokoro();
   const english = text.replace(/[✅💡*]/gu, "").trim();
-  if (lang.startsWith("en")) {
-    prepareKokoro(); // na primeira vez baixa o modelo e usa a voz do navegador
-    if (await speakKokoro(english)) return;
-  }
   const utterance = new SpeechSynthesisUtterance(english);
   utterance.lang = lang;
   utterance.voice = bestVoice(lang);
@@ -738,7 +732,7 @@ class EnglishTutor extends HTMLElement {
     } else this.warm();
   }
 
-  disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); stopKokoro(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
+  disconnectedCallback() { this.voice?.close(); this.mic?.abort(); window.speechSynthesis?.cancel(); this.kill(); this.grammar?.terminate(); this.grammar = null; this.pending = null; this.setBusy?.(false); }
 
   // Título e ícone da aba no idioma escolhido. Dentro de outro site, não mexe em nada.
   brandTab(code) {
@@ -802,7 +796,7 @@ class EnglishTutor extends HTMLElement {
     this.$(".chat").hidden = screen !== "chat";
     this.$(".notes").hidden = screen !== "notes";
     if (screen === "chat") { this.$("textarea").focus({ preventScroll: true }); this.scroll(); }
-    else { this.mic?.abort(); window.speechSynthesis?.cancel(); stopKokoro(); }
+    else { this.mic?.abort(); window.speechSynthesis?.cancel(); }
   }
 
   loading(on) {
@@ -1063,7 +1057,7 @@ class EnglishTutor extends HTMLElement {
     const idle = () => { this.mic = null; button.setAttribute("aria-pressed", "false"); button.textContent = "Falar"; };
     button.onclick = () => {
       if (this.mic) return this.mic.stop();
-      window.speechSynthesis?.cancel(); stopKokoro();
+      window.speechSynthesis?.cancel();
       hint.hidden = true;
       const mic = new Recognition();
       mic.lang = LANGS[this.choice.lang].speech;
@@ -1093,7 +1087,7 @@ class EnglishTutor extends HTMLElement {
     this.voice?.close();
     this.history = [];
     this.save();
-    window.speechSynthesis?.cancel(); stopKokoro();
+    window.speechSynthesis?.cancel();
     this.shadowRoot.querySelectorAll(".log .msg:not(.intro)").forEach((el) => el.remove());
     this.$(".chips").hidden = false;
   }
@@ -1161,7 +1155,7 @@ class EnglishTutor extends HTMLElement {
   topic(label, prompt, opener) {
     if (this.busy) return;
     this.mic?.abort();
-    window.speechSynthesis?.cancel(); stopKokoro();
+    window.speechSynthesis?.cancel();
     this.$(".chips").hidden = true;
     this.bubble("user", label);
     this.history.push({ role: "user", content: prompt, label }, { role: "assistant", content: opener });
@@ -1234,7 +1228,7 @@ class EnglishTutor extends HTMLElement {
     text = text.trim();
     if (!text || this.busy) return;
     this.mic?.abort();
-    window.speechSynthesis?.cancel(); stopKokoro();
+    window.speechSynthesis?.cancel();
     this.$("textarea").value = "";
     this.$("textarea").style.height = "auto";
     this.$(".chips").hidden = true;
