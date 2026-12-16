@@ -2,8 +2,34 @@
 import { bestVoice } from "./voz-escolha.js";
 import { prepareKokoro, speakKokoro, stopKokoro, warmKokoro } from "./kokoro.js";
 
-const SILENCE = 1000; // pausa que encerra a fala, depois que o navegador fecha a frase
+// Quanto esperar em silêncio antes de enviar (ms). Ajuste aqui depois de testar com alunos reais.
+const SILENCE = 1000; // frase fechada pelo navegador, sem sinal claro de que acabou
 const HESITATION = 2000; // frase ainda aberta: dá mais tempo para o aluno pensar
+const QUICK = 600; // frase fechada e terminada em . ! ?
+const LIKELY_DONE = 800; // frase fechada, sem pontuação, com 3+ palavras e sem cara de interrompida
+const HANGING = 1800; // frase fechada, mas termina em "and", "because", "I", vírgula...
+const HANGING_OPEN = 2600; // frase aberta e interrompida no meio
+
+// Palavras que, no fim da fala, indicam que o aluno ainda vai continuar.
+const OPEN_WORDS = {
+  en: "and but or so because if when while that which who what where how to of in on at for with from by about the a an my your his her our their this these i i'm i'd i'll i've me we you he she they it is am are was were be have has had do does did will would can could should want like need going not also then than um uh er hmm well maybe".split(" "),
+  es: "y e o u pero porque que si cuando mientras como donde con de del en a al por para el la los las un una mi tu su yo me no es soy estoy tengo quiero eh pues este".split(" "),
+  fr: "et ou mais parce que qu si quand pendant comme où avec de du des en à au aux pour dans le la les l un une mon ma mes ton ta son je j j'ai j'aime c'est tu il elle on nous vous suis ai veux ne euh ben".split(" "),
+  it: "e o ma perché che se quando mentre come dove con di del della in a al per il lo la i gli le un una mio mia io mi non è sono ho voglio ehm allora".split(" "),
+};
+
+// Decide quanto esperar antes de enviar, olhando o fim da frase ouvida.
+export function waitBefore(text, isFinal, lang = "en") {
+  const clean = text.trim().replace(/’/g, "'");
+  const words = clean.toLowerCase().split(/\s+/).filter(Boolean);
+  const last = (words.at(-1) ?? "").replace(/^[("“]+|[.!?…,;:)"”]+$/g, "");
+  const open = OPEN_WORDS[lang] ?? OPEN_WORDS.en;
+  const hanging = /[,;:]$|\.\.\.$|…$/.test(clean) || open.includes(last);
+  if (hanging) return isFinal ? HANGING : HANGING_OPEN;
+  if (!isFinal) return HESITATION;
+  if (/[.!?]$/.test(clean)) return QUICK;
+  return words.length >= 3 ? LIKELY_DONE : SILENCE;
+}
 
 // No Android, cada resultado pode repetir o anterior ("I", "I am", "I am fine").
 export function joinResults(transcripts, cumulative) {
@@ -161,7 +187,7 @@ export function setupVoice(tutor, Recognition, langs) {
         heard = `${before} ${joinResults(results.map((r) => r[0].transcript), cumulative)}`.trim();
         caption.textContent = `Você: ${heard}`;
         clearTimeout(timer);
-        timer = setTimeout(finish, results.at(-1)?.isFinal ? SILENCE : HESITATION);
+        timer = setTimeout(finish, waitBefore(heard, results.at(-1)?.isFinal, tutor.choice.lang));
       };
       rec.onerror = (e) => {
         if (mine !== turn || e.error === "aborted" || e.error === "no-speech") return;
